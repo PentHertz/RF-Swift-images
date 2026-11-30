@@ -149,7 +149,7 @@ function reflutter_soft_install() {
 function ios_tools_soft_install() {
     goodecho "[+] Installing iOS tooling (libimobiledevice utilities, ipsw)"
     install_dependencies "libimobiledevice-utils ideviceinstaller libusbmuxd-tools usbmuxd ifuse"
-    local IPSW_VERSION="3.1.749" arch tmp  # known-good, bare (the URL adds the tag's v); the build takes the newest
+    local IPSW_VERSION="3.1.756" arch tmp  # known-good, bare (the URL adds the tag's v); the build takes the newest
     case "$(uname -m)" in
         x86_64|amd64)  arch="x86_64" ;;
         aarch64|arm64) arch="arm64" ;;

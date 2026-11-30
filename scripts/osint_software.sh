@@ -50,16 +50,31 @@ function osint_go_tools_install() {
 
 function spiderfoot_soft_install() {
     goodecho "[+] Installing SpiderFoot"
-    install_dependencies "python3-venv git"
+    # Build dependencies for riscv64, which has no wheels for cryptography, cffi or Pillow
+    install_dependencies "python3-venv git pkg-config libssl-dev libffi-dev libjpeg-dev zlib1g-dev"
     [ -d "$OSINT_DIR" ] || mkdir -p "$OSINT_DIR"
     cd "$OSINT_DIR"
     gitinstall "https://github.com/smicallef/spiderfoot.git" "spiderfoot_soft_install"
     if [ -d spiderfoot ]; then
         cd spiderfoot
         python3 -m venv venv
-        CFLAGS="${CFLAGS:-} -Wno-incompatible-pointer-types -Wno-int-conversion -Wno-implicit-function-declaration" \
-            ./venv/bin/pip install -r requirements.txt \
-            || record_build_failure "pip" "spiderfoot" "requirements install failed"
+        # SpiderFoot (last release 2023) caps lxml<5, cryptography<4 and pyOpenSSL<22, which have
+        # no Python 3.14 build and do not compile with it. It runs with current versions (all its
+        # modules load and the web UI starts), so those three caps are lifted.
+        sed -E 's/^(lxml|cryptography|pyOpenSSL)([<>=]=?[0-9.]+),<[0-9.]+/\1\2/' requirements.txt \
+            > requirements-rfswift.txt
+        local sftmp
+        sftmp=$(mktemp -d)
+        if CFLAGS="${CFLAGS:-} -Wno-incompatible-pointer-types -Wno-int-conversion -Wno-implicit-function-declaration" \
+            ./venv/bin/pip install -r requirements-rfswift.txt; then
+            # Loads every module; data, cache and logs go to a scratch directory, not the image
+            SPIDERFOOT_DATA="$sftmp" SPIDERFOOT_CACHE="$sftmp" SPIDERFOOT_LOGS="$sftmp" \
+                ./venv/bin/python sf.py -M > /dev/null 2>&1 \
+                || record_build_failure "other" "spiderfoot" "sf.py -M (module load) failed"
+        else
+            record_build_failure "pip" "spiderfoot" "requirements install failed"
+        fi
+        rm -rf "$sftmp"
         cat > /usr/local/bin/spiderfoot <<EOF
 #!/bin/bash
 cd "$OSINT_DIR/spiderfoot" && exec ./venv/bin/python sf.py "\$@"

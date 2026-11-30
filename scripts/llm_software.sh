@@ -18,7 +18,7 @@ CRAFT_SHA256_X86_64="83ec0730c9117f399122b315c63ed4c3a8d31ac55bddd74cb8b33cd2f76
 CRAFT_SHA256_AARCH64="b4255ac806e2a598b9fc6dba4e8ed2190e49baafd2f68dd7e037f3294e472941"
 CRAFT_SHA256_RISCV64="d82468c2daef97811f0b9b63dba523516860f238d46873ad6fbccccadedd62c1"
 
-WHISPERCPP_VERSION="v1.9.5"  # known-good; the build takes the newest release
+WHISPERCPP_VERSION="v1.9.6"  # known-good; the build takes the newest release
 
 # Agents configured by REA and Craft Anything's own setup commands (Vibe is done by hand).
 LLM_SETUP_CLIENTS=(--client claude_code --client codex --client opencode --client hermes)

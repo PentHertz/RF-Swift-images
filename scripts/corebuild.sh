@@ -310,7 +310,7 @@ function uvpython_install() { # Avoid terrible long builds
     install_dependencies "clang libclang-dev llvm-dev build-essential"
     [ -d /root/thirdparty ] || mkdir /root/thirdparty
     cd /root/thirdparty
-    UV_VERSION="0.13.9"  # known-good; the build takes the newest release
+    UV_VERSION="0.13.10"  # known-good; the build takes the newest release
     UV_VERSION=$(latest_release_version astral-sh/uv "$UV_VERSION" \
         "https://github.com/astral-sh/uv/releases/download/@V@/uv-installer.sh")
     installfromnet "wget" "https://github.com/astral-sh/uv/releases/download/$UV_VERSION/uv-installer.sh"
@@ -376,7 +376,7 @@ EOF
 # update public key (mygo.json in the repo). SEE_VERSION is the known-good fallback.
 # Automatic update checks start off (updater.json, like the other tools' update checks);
 # Settings > Updates turns them back on.
-SEE_VERSION="0.3.9"
+SEE_VERSION="0.3.14"
 SEE_UPDATE_PUBKEY="zqudRNfvgRsHbNMYIlH4FywgyKmPrAl4w64zAbhFhFk="
 
 # see_verify ARCHIVE SIGNATURE_BASE64: ed25519 signature of the archive's SHA-256 digest.

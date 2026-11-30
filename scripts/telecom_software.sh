@@ -714,8 +714,14 @@ function LTESniffer_soft_install() {
 	# The first cmake run downloads srsRAN2 into build/srsRAN-src. Its CMakeLists appends -Werror
 	# after any flags we pass, and GCC 15's new warnings then stop the build (turbodecoder.c):
 	# drop that -Werror and configure again.
-	if [ -d LTESniffer ] && ( cd LTESniffer && mkdir -p build && cd build && cmake ../ \
-		&& sed -i 's/ -Werror")/")/' srsRAN-src/CMakeLists.txt && cmake ../ && make -j"$(nproc)" ); then
+	# GCC 15 / libstdc++ 15: srsRAN2's C++ uses std::array, std::string and uint8_t without
+	# including <array>, <string> or <cstdint> (force-included here, C++ only), and
+	# falcon_dci.c declares a C99 `auto i` (implicit int, now an error: back to a warning).
+	if [ -d LTESniffer ] && ( cd LTESniffer && mkdir -p build && cd build \
+		&& export CFLAGS="${CFLAGS:-} -Wno-implicit-int" \
+			CXXFLAGS="${CXXFLAGS:-} -include cstdint -include array -include string" \
+		&& cmake ../ && sed -i 's/ -Werror")/")/' srsRAN-src/CMakeLists.txt && cmake ../ \
+		&& make -j"$(nproc)" ); then
 		ln -sf /telecom/4G/LTESniffer/build/src/LTESniffer /usr/local/bin/LTESniffer
 		goodecho "[+] LTESniffer built: /telecom/4G/LTESniffer/build/src/LTESniffer"
 	else

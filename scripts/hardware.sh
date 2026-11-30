@@ -674,3 +674,35 @@ function mtkmon_install() {
     gitinstall "https://github.com/MtkWifiRev/MtkMon.git" "mtkmon_install" || return 0
     return 0
 }
+
+# zteOnu: opens the factory / telnet mode of ZTE ONUs (GPON/XGS-PON fibre terminals) through their
+# webFac HTTP interface (port 8080), then logs in over telnet to check the temporary credentials it
+# got. `zteonu -i 192.168.1.1` prints them; `--telnet` also makes root telnet permanent
+# (root / Zte521) by restarting telnetd, `--telnet-restart` by rebooting. The device only accepts
+# some client MACs (`-m 00:07:29:55:35:57` historically). Pure Go: built from the release tag with
+# the image's Go, modules checked against the Go checksum database, on every architecture.
+ZTEONU_VERSION="0.1.3"   # known-good; the build takes the newest release
+function zteonu_install() {
+    goodecho "[+] Installing zteOnu (ZTE ONU factory / telnet mode)"
+    ensure_go
+    if ! command -v go > /dev/null 2>&1; then
+        record_build_failure "toolchain" "zteonu" "go unavailable"
+        return 0
+    fi
+    local version tmp
+    version=$(latest_release_version Septrum101/zteOnu "$ZTEONU_VERSION")
+    tmp=$(mktemp -d)
+    if installfromnet env GOBIN="$tmp" go install -trimpath \
+            -ldflags "-s -w -X github.com/septrum101/zteOnu/version.version=${version}" \
+            "github.com/septrum101/zteOnu@v${version}" \
+        && install -m 755 "$tmp/zteOnu" /usr/local/bin/zteonu; then
+        ln -sf zteonu /usr/local/bin/zteOnu
+        zteonu version | grep -q "ZteONU ${version}" \
+            || record_build_failure "other" "zteonu" "zteonu version does not report ${version}"
+        goodecho "[+] zteOnu ${version} installed: zteonu -i <ONU ip>"
+    else
+        record_build_failure "build" "zteonu" "go install of ${version} failed"
+    fi
+    rm -rf "$tmp"
+    return 0
+}

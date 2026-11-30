@@ -60,6 +60,9 @@ MANIFEST = {
                     "source": ("github", "kimci86/bkcrack"), "cls": "simple"},
     "delsum":      {"file": "corebuild.sh", "pat": r'DELSUM_VERSION="(?P<ver>[\d.]+)"',
                     "source": ("github", "8051Enthusiast/delsum"), "cls": "simple"},
+    "zteonu":      {"file": "hardware.sh", "pat": r'ZTEONU_VERSION="(?P<ver>[\d.]+)"',
+                    "source": ("github", "Septrum101/zteOnu"), "cls": "simple",
+                    "note": "go install of the release tag; zteonu version must report it"},
     "fq":          {"file": "corebuild.sh", "pat": r'FQ_VERSION="(?P<ver>[\d.]+)"',
                     "source": ("github", "wader/fq"), "cls": "simple",
                     "note": "amd64/arm64 release, checked against its checksums.txt at build; riscv64 uses Ubuntu's fq"},
@@ -162,7 +165,7 @@ MANIFEST = {
 FLOATING = {
     "jadx", "ipsw", "uv", "arduino-ide", "imhex", "whispercpp", "cyberether", "qflipper",
     "geckodriver", "node-llm", "craft", "ghidra", "die", "sdrangel", "go", "sniffle-fw",
-    "hostapd", "dsview", "pulseview", "antsdr-uhd", "bkcrack", "zap", "bulk-extractor", "see", "fq",
+    "hostapd", "dsview", "pulseview", "antsdr-uhd", "bkcrack", "zap", "bulk-extractor", "see", "fq", "zteonu",
 }
 
 

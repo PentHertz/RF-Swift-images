@@ -780,9 +780,11 @@ function ofrak_soft_install() {
     rm -rf /opt/ofrak
     # binwalk 2.3.4 is the Python module OFRAK's binwalk analyzer imports (requirements-non-pypi.txt).
     # bitstring<5: ofrak-angr's pyvex needs bitstring.ConstBitStream (see angr_soft_install).
+    # pycparser<3: ofrak-angr caps angr at 9.2.174, whose C parser sets CLexer.filename, a
+    # read-only property in pycparser 3 (angr 10 pins pycparser 3.11 and works with it).
     if ! uv venv --python 3.13 /opt/ofrak \
         || ! installfromnet uv pip install --no-cache --python /opt/ofrak/bin/python \
-            ofrak ofrak-capstone ofrak-angr python-lzo "bitstring<5" \
+            ofrak ofrak-capstone ofrak-angr python-lzo "bitstring<5" "pycparser<3" \
             "binwalk @ git+https://github.com/ReFirmLabs/binwalk.git@v2.3.4"; then
         record_build_failure "pip" "ofrak" "install failed"
         return 0

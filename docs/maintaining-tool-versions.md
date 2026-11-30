@@ -43,6 +43,7 @@ Integrity checks are kept where upstream publishes checksums:
 | OWASP ZAP | the SHA-256 of `ZAP_<ver>_Linux.tar.gz` in `ZapVersions.xml` (zaproxy/zap-admin), the feed ZAP's own update check reads |
 | bulk_extractor | that release's `SHA256SUMS` |
 | fq | that release's `checksums.txt` (amd64 and arm64; riscv64 installs Ubuntu's `fq` package) |
+| zteOnu | the Go checksum database (`go install` of the release tag's module) |
 | See | the ed25519 signature in that release's `update-linux-<arch>.json` (the check See's own updater makes), against See's update public key pinned as `SEE_UPDATE_PUBKEY` in `corebuild.sh` |
 | geckodriver | **TLS only**: Mozilla publishes `.asc` signatures but no checksum file. The pinned SHA256 still applies when the known-good version is installed |
 
@@ -117,16 +118,17 @@ describe how safe it is to bump that fallback.
 | Tool | Version | File | Upstream |
 |------|---------|------|----------|
 | jadx | 1.5.7 | `mobile_software.sh` | skylot/jadx |
-| ipsw | 3.1.749 | `mobile_software.sh` | blacktop/ipsw |
-| uv | 0.13.9 | `corebuild.sh` | astral-sh/uv |
+| ipsw | 3.1.756 | `mobile_software.sh` | blacktop/ipsw |
+| uv | 0.13.10 | `corebuild.sh` | astral-sh/uv |
 | arduino-ide | 2.3.11 | `hardware.sh` | arduino/arduino-ide |
 | imhex | 1.38.1 | `reverse_software.sh` | WerWolv/ImHex |
-| whispercpp | 1.9.5 | `llm_software.sh` | ggml-org/whisper.cpp |
+| whispercpp | 1.9.6 | `llm_software.sh` | ggml-org/whisper.cpp |
 | cyberether | 1.20.1 | `sdr_softwares.sh` | luigifcruz/CyberEther |
 | qflipper | 1.3.3 | `rf_tools.sh` | flipperdevices/qFlipper (x86_64 AppImage only) |
-| see | 0.3.9 | `corebuild.sh` | wibus-wee/see (amd64, arm64) |
+| see | 0.3.14 | `corebuild.sh` | wibus-wee/see (amd64, arm64) |
 | delsum | 1.0.0 | `corebuild.sh` | 8051Enthusiast/delsum (built with `cargo install --locked` from crates.io) |
 | fq | 0.18.0 | `corebuild.sh` | wader/fq (amd64, arm64; riscv64 uses Ubuntu's package) |
+| zteonu | 0.1.3 | `hardware.sh` | Septrum101/zteOnu (`go install` of the release tag, every arch) |
 | binary-refinery | 0.11.3 | `reverse_software.sh` | PyPI `binary-refinery` (source package with Cython extensions) |
 
 ### needs-care
@@ -148,7 +150,7 @@ describe how safe it is to bump that fallback.
 | pulseview | 0.4.4 | `hardware.sh` | **PentHertz fork**; cut a fork release before bumping |
 | antsdr-uhd | 4.1.0.0 | `sdr_peripherals.sh` | PentHertz repackage of MicroPhase UHD |
 | fpv-capture | 0.1 | `sdr_hacks.sh` | AntSDR boot files: asset names carry a build date; update the names and SHA-256 in `FPVCAPTURE_BOOTFILES` |
-| zap | 2.17.0 | `network_common.sh` | update `ZAP_SHA256` (the release notes list it); 2.18 raises the minimum to Java 21, which the image already uses |
+| zap | 2.17.1 | `network_common.sh` | update `ZAP_SHA256` (the release notes list it); 2.18 raises the minimum to Java 21, which the image already uses |
 | bulk-extractor | 2.2.0 | `reverse_software.sh` | update `BULK_EXTRACTOR_SHA256` from the release's `SHA256SUMS` |
 | cpu-rec | 1.1 | `reverse_software.sh` | pinned by commit: set `CPU_REC_COMMIT` to the new tag's commit and update its `# v<ver>` comment |
 | binbloom | 2.1 | `reverse_software.sh` | pinned by commit: set `BINBLOOM_COMMIT` to the new tag's commit and update its `# v<ver>` comment |
@@ -164,7 +166,7 @@ describe how safe it is to bump that fallback.
 
 | Tool | Version | File | Where to check |
 |------|---------|------|----------------|
-| burp | 2026.11.2 | `network_common.sh` | https://portswigger.net/burp/releases |
+| burp | 2026.11.3 | `network_common.sh` | https://portswigger.net/burp/releases |
 | little-snitch | 1.1.1 | `corebuild.sh` | https://obdev.at/products/littlesnitch/ |
 | crchack | commit `0f40f3e` | `corebuild.sh` | https://github.com/resilar/crchack/commits (no releases; move `CRCHACK_COMMIT`) |
 | crcbeagle | commit `86e54fb` | `corebuild.sh` | https://github.com/colinoflynn/crcbeagle/commits (no releases; move `CRCBEAGLE_COMMIT`) |

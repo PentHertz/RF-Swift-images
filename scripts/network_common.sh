@@ -496,8 +496,8 @@ function hetty_soft_install() {
 # needs on top of openjdk-21-jre-headless, which is all -cmd and -daemon use.
 # Headless use: `zap -cmd ...` (inline: -quickurl <url> -quickout <report>), the automation framework
 # (`zap -cmd -autorun <plan.yaml>`), or daemon mode with the API (`zap -daemon -host 127.0.0.1 -port 8090`).
-ZAP_VERSION="2.17.0"   # known-good (with the SHA256 below); the build takes the newest release
-ZAP_SHA256="efe799aaa3627db683b43f00c9c210aea0b75c00cc8f0a0f0434d12bb3ddde5a"
+ZAP_VERSION="2.17.1"   # known-good (with the SHA256 below); the build takes the newest release
+ZAP_SHA256="422ef5424c291a6ed7154894e83df3f4e6fbad511465c0ceaf0fc47b0eb24a58"
 
 function zaproxy_soft_install() {
     goodecho "[+] Installing OWASP ZAP"
@@ -635,7 +635,7 @@ function trufflehog_script_install() {
 }
 
 function burpsuite_community_install() { # TODO: only working well on x86_64 with the GUI :/
-    local version="${1:-2026.11.2}"
+    local version="${1:-2026.11.3}"
     local install_dir="/opt/burpsuite"
     local arch=$(uname -m)
     
@@ -826,7 +826,9 @@ function sniffnet_soft_install_fromsource() {
     have=$(rustc --version 2> /dev/null | awk '{print $2}')
     if [ -n "$want" ] && [ "$(printf '%s\n' "$want" "$have" | sort -V | head -n1)" != "$want" ]; then
         goodecho "[+] Sniffnet: building with Rust $want (default toolchain: ${have:-none})"
-        if installfromnet rustup toolchain install "$want" --profile minimal; then
+        if ! command -v rustup > /dev/null 2>&1; then
+            record_build_failure "toolchain" "sniffnet" "no rustup to install Rust $want; trying ${have:-the default}"
+        elif installfromnet rustup toolchain install "$want" --profile minimal; then
             tc="$want"
         else
             record_build_failure "toolchain" "sniffnet" "rustup could not install Rust $want; trying ${have:-the default}"
@@ -854,11 +856,12 @@ function curlie_soft_install_fromsource() {
 
 function vortix_soft_install_fromsource() {
     goodecho "[+] Installing Vortix for real-time telemetry"
-    rm -rf /root/.rustup /root/.cargo
+    # Private rustup in /tmp (newest stable), removed afterwards. corebuild's toolchain in
+    # /root/.rustup and /root/.cargo stays: later builds (sniffnet, rustscan) use it.
     export RUSTUP_HOME=/tmp/rustup
     export CARGO_HOME=/tmp/cargo
     export PATH="$CARGO_HOME/bin:$PATH"
-    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path
     # --locked uses vortix's published Cargo.lock instead of resolving transitive
     # deps to their newest versions. Without it cargo pulls time 0.3.48, whose
     # added impl trips a coherence false-positive (E0119) in ratatui-widgets
@@ -866,20 +869,19 @@ function vortix_soft_install_fromsource() {
     cargo install --locked --version 0.4.1 vortix
     cp "$CARGO_HOME/bin/vortix" /usr/local/bin/
     rm -rf /tmp/rustup /tmp/cargo
-    sed -i '/\/tmp\/cargo\/env/d' /root/.zshenv
 }
 
 function netwatch_soft_install_fromsource() {
     goodecho "[+] Installing NetWatch"
-    rm -rf /root/.rustup /root/.cargo
+    # Private rustup in /tmp (newest stable), removed afterwards. corebuild's toolchain in
+    # /root/.rustup and /root/.cargo stays: later builds (sniffnet, rustscan) use it.
     export RUSTUP_HOME=/tmp/rustup
     export CARGO_HOME=/tmp/cargo
     export PATH="$CARGO_HOME/bin:$PATH"
-    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path
     cargo install netwatch-tui
     cp "$CARGO_HOME/bin/netwatch" /usr/local/bin/
     rm -rf /tmp/rustup /tmp/cargo
-    sed -i '/\/tmp\/cargo\/env/d' /root/.zshenv
 }
 
 function wiretapper_soft_install_fromsource() {

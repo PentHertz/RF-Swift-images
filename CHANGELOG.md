@@ -4,6 +4,11 @@
 
 ### Added
 
+- `hardware`: zteOnu (`zteonu`), which opens the factory / telnet mode of ZTE ONUs (GPON and
+  XGS-PON fibre terminals) through their webFac HTTP interface and checks the temporary
+  credentials with a telnet login; `--telnet` makes root telnet permanent. Built with
+  `go install` from the newest release tag (0.1.3 known-good, in `check_tool_versions.py`), on
+  every architecture.
 - `corebuild` and every image built on it: See (`see_soft_install`), a native desktop
   source-code reader (<https://see.wibus.ren>) for extracted firmware, tool sources and
   scripts: file tree, tabs, fuzzy file and symbol search, workspace search with ripgrep, Git
@@ -209,9 +214,10 @@
 - `make <image> NO_CACHE=1` rebuilds every layer (`--no-cache`), so a local rebuild picks up
   the newest releases even when no script changed.
 
-- Bumped pinned tool versions after an upstream audit: jadx `1.5.6→1.5.7`, uv `0.13.8→0.13.9`,
+- Bumped pinned tool versions after an upstream audit: jadx `1.5.6→1.5.7`, uv `0.13.8→0.13.10`,
   Arduino IDE `2.3.10→2.3.11`, Sniffle firmware `v1.10.0→v1.11.0`, Burp Suite Community
-  `2026.10.1→2026.11.2`.
+  `2026.10.1→2026.11.3`, OWASP ZAP `2.17.0→2.17.1` (with its SHA-256), and the known-good
+  fallbacks of ipsw (`3.1.756`), See (`0.3.14`) and whisper.cpp (`1.9.6`).
 - bluing and Mirage get Python 3.10 from uv (`uv python install 3.10` + `uv venv --seed`)
   on amd64/arm64/riscv64, replacing bluing's riscv64 CPython source build and the
   deadsnakes PPA. Mirage no longer depends on bluing having installed `python3.10` first.
@@ -236,11 +242,28 @@
   follows the newest stable Rust, so when corebuild's toolchain is older than the one
   upstream's Dockerfile builds with, it is built with that version as a temporary toolchain.
   Its multi-GB `target/` tree is removed after the binary is installed.
+- `general_network`: corebuild's rustup toolchain survives the image build. The Vortix and
+  NetWatch installers deleted `/root/.rustup` and `/root/.cargo` before building with their
+  own temporary rustup, so later Rust builds (Sniffnet, RustScan) found no `rustup` and fell
+  back to apt's Rust 1.93. Their temporary rustup no longer edits the shell startup files
+  either (`--no-modify-path`), which left a `. "/tmp/cargo/env"` line in `.bashrc` and
+  `.profile`.
 - `reversing`: OFRAK, angr and angrop keep bitstring below 5. bitstring 5.0 removed
   `ConstBitStream`, which pyvex (angr's VEX lifter) uses, so they failed to import.
+- `reversing`: OFRAK keeps pycparser below 3. ofrak-angr caps angr at 9.2.174, whose C parser
+  sets `CLexer.filename`, a read-only property in pycparser 3, so `ofrak deps` (and every
+  OFRAK command loading the angr backend) failed.
 - `telecom`: LTESniffer builds again. The srsRAN2 it downloads appends `-Werror` after the
   build's own flags, and GCC 15 warns in `turbodecoder.c`: the installer removes that
-  `-Werror` from the downloaded source and configures again.
+  `-Werror` from the downloaded source and configures again. srsRAN2's C++ uses `std::array`,
+  `std::string` and `uint8_t` without including their headers, which libstdc++ 15 no longer
+  pulls in indirectly (force-included for C++), and `falcon_dci.c` declares a C99 `auto i`
+  (implicit int, an error since GCC 14, built with `-Wno-implicit-int`).
+- `osint`: SpiderFoot installs again on Python 3.14. Its requirements cap lxml<5,
+  cryptography<4 and pyOpenSSL<22, which have no Python 3.14 build: those caps are lifted
+  (all 230 modules load and the web UI starts with current versions), riscv64 gets the build
+  dependencies of cryptography, cffi and Pillow, and the build checks that `sf.py -M` loads
+  every module.
 - `gr_oot_modules`: deep-tempest's `binary_serializer.grc` example compiles again under GNU
   Radio 3.10 (the installer adds the missing Import block for `gr`).
 - `sdr_light`: KillerBee installs again on Python 3.14, with pycryptodome in place of the
