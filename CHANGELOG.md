@@ -264,6 +264,25 @@
   (all 230 modules load and the web UI starts with current versions), riscv64 gets the build
   dependencies of cryptography, cffi and Pillow, and the build checks that `sf.py -M` loads
   every module.
+- `llm`: CodeGraph reviewed up to 1.6.7 (`CODEGRAPH_REVIEWED_VERSION`). Since 1.6.7,
+  `codegraph install` also adds its prompt hook to Codex (`~/.codex/hooks.json`), which Codex
+  runs only once approved in `/hooks`; Claude Code already had it. `CODEGRAPH_NO_PROMPT_HOOK=1`
+  turns it off.
+- `automotive`: ICSim builds on arm64 and riscv64. The repository ships `lib.o` prebuilt for
+  x86-64 (its Makefile cannot rebuild it); the installer builds it from `lib.c` instead.
+- `sdr_light`: the FISSURE Dashboard starts without TensorFlow. Its TSI tab, imported at
+  start-up, imported TensorFlow at module level for the DNN classifier alone, and TensorFlow has
+  no Python 3.14 wheel yet (nor riscv64), so the Dashboard failed with `No module named
+  'tensorflow'`. The installer makes that import optional: only the DNN actions fail, saying
+  TensorFlow is missing. TensorFlow is attempted as `tensorflow-cpu` on x86_64 and `tensorflow`
+  on aarch64; a missing wheel is a notice, not a build failure.
+- `telecom`: LTESniffer is x86-64 only, as upstream. Its CMakeLists stops on aarch64 ("no SIMD
+  instructions found"), so arm64 and riscv64 skip it with a notice.
+- `hardware`: mtkclient gets keystone-engine on arm64. PyPI has x86 wheels only, and its source
+  release (0.9.2) sets a CMake policy CMake 4 removed, so the Python binding is built from
+  keystone's git at a pinned commit that builds with CMake 4 and GCC 15.
+- `osint`: subfinder, assetfinder, waybackurls and Amass retry `go install` (transient
+  proxy.golang.org stream resets failed the build).
 - `gr_oot_modules`: deep-tempest's `binary_serializer.grc` example compiles again under GNU
   Radio 3.10 (the installer adds the missing Import block for `gr`).
 - `sdr_light`: KillerBee installs again on Python 3.14, with pycryptodome in place of the

@@ -1222,6 +1222,40 @@ function hydrasdradsb_soft_install() {
 FISSURE_DIR="/rftools/sdr/FISSURE"
 FISSURE_VENV="${FISSURE_DIR}/venv"
 
+# FISSURE's Dashboard imports its TSI tab (fissure/Dashboard/Slots/TSITabSlots) at start-up, and
+# that package's legacy.py imports TensorFlow at module level for the DNN classifier alone. Without
+# TensorFlow the whole Dashboard would fail to start: wrap those imports so that only the DNN
+# actions fail, with a message saying TensorFlow is missing. Does nothing once applied, and
+# reports a build failure if upstream changed the imports.
+function fissure_make_tensorflow_optional() {
+    local legacy="$1"
+    [ -f "$legacy" ] || return 0
+    grep -q "RF-Swift: TensorFlow is optional" "$legacy" && return 0
+    python3 - "$legacy" << 'PY' || record_build_failure "other" "FISSURE" "could not make TensorFlow optional in the Dashboard (legacy.py changed upstream?)"
+import sys
+path = sys.argv[1]
+src = open(path).read()
+imports = ("from tensorflow.keras.models import Sequential\n",
+           "from tensorflow.keras.layers import Dense\n",
+           "from tensorflow.keras.models import load_model\n")
+if any(src.count(line) != 1 for line in imports):
+    sys.exit("TensorFlow imports not found as expected")
+block = (
+    "try:  # RF-Swift: TensorFlow is optional (DNN classifier only)\n"
+    "    from tensorflow.keras.models import Sequential, load_model\n"
+    "    from tensorflow.keras.layers import Dense\n"
+    "except ImportError:\n"
+    "    def _tensorflow_missing(*args, **kwargs):\n"
+    "        raise RuntimeError(\"TensorFlow is not installed in FISSURE's venv: the DNN classifier is unavailable\")\n"
+    "    Sequential = Dense = load_model = _tensorflow_missing\n"
+)
+# Drop the two later imports before inserting the block, which contains the same text
+src = src.replace(imports[1], "").replace(imports[2], "").replace(imports[0], block)
+compile(src, path, "exec")
+open(path, "w").write(src)
+PY
+}
+
 function fissure_soft_install() {
     # FISSURE (AInfoSec RF framework), installed so it reuses the GNU Radio /
     # SoapySDR / SDR driver stack already present in sdr_light.
@@ -1263,9 +1297,23 @@ function fissure_soft_install() {
     local FISSURE_PIP="PyYAML bitarray crcmod pycryptodome pyzmq psutil pyserial gpsd-py3 geopy sounddevice qasync pydotplus netron ipython scikit-learn opencv-python-headless pyzipper mgrs watchdog aiohttp paho-mqtt msgpack eventlet psycopg2-binary python-dotenv pytak meshtastic pandas seaborn yellowbrick"
     "$FISSURE_VENV/bin/python3" -m pip install $FISSURE_PIP \
         || record_build_failure "pip" "FISSURE venv deps" "venv pip install reported errors"
-    # tensorflow is only for the optional ML classifier; heavy, install best-effort.
-    "$FISSURE_VENV/bin/python3" -m pip install tensorflow-cpu > /dev/null 2>&1 \
-        || record_build_failure "pip" "tensorflow-cpu (FISSURE classifier)" "optional ML dep skipped"
+    # TensorFlow is only for the Dashboard's DNN classifier. Its x86_64 CPU build is tensorflow-cpu,
+    # the aarch64 one is tensorflow, and neither ships riscv64 or Python 3.14 wheels yet. A missing
+    # wheel is expected and only noted (the Dashboard starts without it, see
+    # fissure_make_tensorflow_optional); the install starts working once upstream ships a wheel.
+    local tf_pkg="tensorflow-cpu" tf_log
+    [ "$(uname -m)" = "aarch64" ] && tf_pkg="tensorflow"
+    tf_log=$(mktemp)
+    if "$FISSURE_VENV/bin/python3" -m pip install "$tf_pkg" > "$tf_log" 2>&1; then
+        goodecho "[+] FISSURE: $tf_pkg installed (DNN classifier)"
+    elif grep -q "No matching distribution found" "$tf_log"; then
+        colorecho "[!] FISSURE: no $tf_pkg wheel for Python $("$FISSURE_VENV/bin/python3" -c 'import sys; print("%d.%d" % sys.version_info[:2])') on $(uname -m) yet: DNN classifier unavailable"
+    else
+        tail -n 5 "$tf_log"
+        record_build_failure "pip" "$tf_pkg (FISSURE classifier)" "pip install failed"
+    fi
+    rm -f "$tf_log"
+    fissure_make_tensorflow_optional "$FISSURE_DIR/fissure/Dashboard/Slots/TSITabSlots/legacy.py"
 
     # 3) Build the core FISSURE GNU Radio OOT block against the system GNU Radio
     #    (C++/cmake, system install -- no Python pollution). CMake 4.x policy flag

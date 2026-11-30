@@ -43,7 +43,8 @@ function osint_go_tools_install() {
         "github.com/projectdiscovery/subfinder/v2/cmd/subfinder@latest" \
         "github.com/tomnomnom/assetfinder@latest" \
         "github.com/tomnomnom/waybackurls@latest" ; do
-        GOBIN=/usr/local/bin go install "$t" \
+        # Retried: a module download can fail transiently (proxy.golang.org stream resets)
+        installfromnet env GOBIN=/usr/local/bin go install "$t" \
             || record_build_failure "build" "go:${t%@*}" "go install failed"
     done
 }
@@ -133,7 +134,7 @@ function amass_soft_install() {
     goodecho "[+] Installing OWASP Amass"
     ensure_go
     install_dependencies "git"
-    GOBIN=/usr/local/bin go install -v github.com/owasp-amass/amass/v4/...@master \
+    installfromnet env GOBIN=/usr/local/bin go install -v github.com/owasp-amass/amass/v4/...@master \
         || record_build_failure "build" "amass" "go install failed"
     return 0
 }

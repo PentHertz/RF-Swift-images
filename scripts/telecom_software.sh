@@ -704,6 +704,12 @@ function 5greplay_soft_install() {
 ### TODO: more More!
 
 function LTESniffer_soft_install() {
+	# Upstream targets x86-64 (Intel, 8+ cores for real-time decoding). Its CMakeLists knows SSE/AVX
+	# and 32-bit "arm" NEON only, so aarch64 and riscv64 stop at "no SIMD instructions found".
+	if [ "$(uname -m)" != "x86_64" ]; then
+		criticalecho-noexit "[-] LTESniffer: x86-64 only upstream, skipping on $(uname -m)"
+		return 0
+	fi
 	set +e # best-effort, like the other RAN stacks in this file
 	set +o pipefail
 	goodecho "[+] Installing LTESniffer (passive LTE sniffer)"

@@ -331,7 +331,11 @@ function strix_soft_install() {
 # CODEGRAPH_NO_DOWNLOAD=1 to keep it that way, and turns telemetry and the update check off.
 # Builds take the newest release; CODEGRAPH_REVIEWED_VERSION is the last one that was reviewed, and a
 # newer build adds a "review" entry to the build report.
-CODEGRAPH_REVIEWED_VERSION="1.6.4"   # reviewed 2026-11-23
+# `codegraph install --yes` adds a prompt hook (`codegraph prompt-hook`, UserPromptSubmit) for
+# Claude Code (~/.claude/settings.json) and, since 1.6.7, Codex (~/.codex/hooks.json; Codex runs
+# it only once approved in /hooks). It adds indexed project code to the prompt, with no network
+# access; CODEGRAPH_NO_PROMPT_HOOK=1 turns it off at run time.
+CODEGRAPH_REVIEWED_VERSION="1.6.7"   # reviewed 2026-11-30 (1.6.4 -> 1.6.7)
 
 function codegraph_soft_install() {
     goodecho "[+] Installing CodeGraph"

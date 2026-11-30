@@ -207,6 +207,10 @@ Things to know:
 - **Instructions file:** `codegraph install` adds a marked CodeGraph section to each agent's
   instructions file (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, ...). `codegraph uninstall --yes`
   removes it, along with the MCP entries.
+- **Prompt hook:** for Claude Code and Codex, `codegraph install` also adds a prompt hook
+  (`codegraph prompt-hook`) that adds the indexed code relevant to each prompt to the agent's
+  context. It reads only the indexed project and makes no network calls. Codex runs it only once
+  you approve it in `/hooks`. `CODEGRAPH_NO_PROMPT_HOOK=1` turns it off for both.
 
 ## Vulnhuntr
 

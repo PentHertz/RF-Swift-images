@@ -285,6 +285,12 @@ function openFPGALoader_install() {
     cmake_clone_and_build "https://github.com/trabucayre/openFPGALoader.git" "build" "" "" "openFPGALoader_install"
 }
 
+# keystone-engine for mtkclient on aarch64: PyPI has wheels for x86 only, and its source release
+# (0.9.2, 2020) sets a CMake policy CMake 4 removed (CMP0051 OLD), on every architecture. keystone's
+# master builds with CMake 4 and GCC 15 since this commit ("Fix build compatibility with CMake 4,
+# GCC 15, and MSVC"): the Python binding is built from it, bundled LLVM included.
+KEYSTONE_PY_COMMIT="0d9567f08c0c23e8f604b2cad3d49450c93cfb40"   # master, 2026-07-18
+
 function mtkclient_install() {
     ARCH=$(uname -m)
 
@@ -310,16 +316,15 @@ function mtkclient_install() {
     gitinstall "https://github.com/bkerler/mtkclient.git" "mtkclient_install"
     cd mtkclient
     if [ "$ARCH" = "aarch64" ] || [ "$ARCH" = "arm64" ]; then
-        # keystone-engine ships no aarch64 wheel (only the 2020 x86_64/i686 wheels)
-        # and its bundled 2020-era LLVM fails to build from source on aarch64
-        # (matches the arm64 TODO in keystone_soft_install). Install everything
-        # else, attempt keystone-engine best-effort, and install mtkclient without
-        # re-resolving deps so the arm64 hardware image still builds. mtkclient runs
-        # without the assembler, just without keystone-dependent features.
+        # keystone-engine has no aarch64 wheel, and PyPI's source release does not build with
+        # CMake 4: build it from keystone's git (KEYSTONE_PY_COMMIT), then install the other
+        # requirements and mtkclient without re-resolving keystone-engine from PyPI. If the
+        # build fails, mtkclient still runs, without its keystone (assembler) features.
         grep -ivE '^[[:space:]]*keystone-engine[[:space:]]*$' requirements.txt > /tmp/mtkclient-reqs.txt
         pip3install -r /tmp/mtkclient-reqs.txt
         rm -f /tmp/mtkclient-reqs.txt
-        pip3install "keystone-engine" || record_build_failure "pip" "keystone-engine (mtkclient)" "no aarch64 wheel; bundled LLVM build fails on arm64"
+        pip3install "git+https://github.com/keystone-engine/keystone.git@${KEYSTONE_PY_COMMIT}#subdirectory=bindings/python" \
+            || record_build_failure "pip" "keystone-engine (mtkclient)" "source build from keystone ${KEYSTONE_PY_COMMIT:0:10} failed"
         pip3install --no-deps .
     else
         pip3install -r requirements.txt

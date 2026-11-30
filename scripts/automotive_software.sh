@@ -82,7 +82,10 @@ function icsim_soft_install() {
     [ -d /automotive ] || mkdir -p /automotive
     cd /automotive
     gitinstall "https://github.com/zombieCraig/ICSim.git" "icsim_soft_install" || true
-    if [ -d ICSim ] && make -C ICSim; then
+    # The repo ships lib.o prebuilt for x86-64 (its Makefile cannot rebuild it), so arm64 and
+    # riscv64 could not link: build it from lib.c, the same can-utils helpers, on every arch.
+    if [ -d ICSim ] && rm -f ICSim/lib.o && ${CC:-cc} -O2 -c -o ICSim/lib.o ICSim/lib.c \
+        && make -C ICSim; then
         # icsim/controls load their artwork relative to the repo directory
         cat > /usr/local/bin/icsim <<'WRAP'
 #!/bin/bash
