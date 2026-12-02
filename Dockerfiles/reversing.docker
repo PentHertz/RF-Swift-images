@@ -32,6 +32,10 @@ RUN ./entrypoint.sh kataistruct_soft_install && \
 
 RUN ./entrypoint.sh ghidra_soft_install
 
+# rev.ng decompiler (LLVM/QEMU based; amd64 only, about 4 GB unpacked). Newest rolling build,
+# checked by decompiling a test program; `revng update` updates it in a container.
+RUN ./entrypoint.sh revng_soft_install
+
 # Installing format extrating tools
 RUN ./entrypoint.sh sasquatch_soft_install && \
 	./entrypoint.sh unblob_soft_install && \

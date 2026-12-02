@@ -146,6 +146,41 @@ function reflutter_soft_install() {
     pipx_install_tool "reflutter" "reflutter" "reflutter"
 }
 
+# Blutter (worawit): reverse engineering of Flutter apps from their Dart AOT snapshot (Android
+# libapp.so, arm64). `blutter <app.apk | lib/arm64-v8a dir> <outdir>` writes the assembly with
+# Dart symbols (asm/), the object pool (pp.txt, objs.txt), an IDA script and a Frida template.
+# The first run for an app's Dart version needs the network: it reads that version from the
+# Flutter engine's build, sparse-clones that Dart SDK and compiles a runtime for it (a few
+# minutes), then caches it in bin/ and packages/ under BLUTTER_DIR. No releases upstream: pinned
+# to a commit. Needs g++ >= 13 (C++20 <format>), which Ubuntu 26.04 has.
+BLUTTER_COMMIT="4a60ac648bf448c5a7596437243bcd0b9376fdf0"   # main, 2026-08-18
+BLUTTER_DIR="$MOBILE_DIR/blutter"
+
+function blutter_soft_install() {
+    goodecho "[+] Installing Blutter (Flutter / Dart AOT reverse engineering)"
+    install_dependencies "python3-pyelftools python3-requests git cmake ninja-build build-essential pkg-config libicu-dev libcapstone-dev"
+    [ -d "$MOBILE_DIR" ] || mkdir -p "$MOBILE_DIR"
+    if ! git_clone_at "https://github.com/worawit/blutter.git" "$BLUTTER_DIR" "$BLUTTER_COMMIT"; then
+        record_build_failure "git" "blutter" "clone of ${BLUTTER_COMMIT:0:10} failed"
+        return 0
+    fi
+    cat > /usr/local/bin/blutter << EOF
+#!/bin/sh
+# Blutter ($BLUTTER_DIR). Dart runtimes it builds are cached there, one per Dart version.
+exec python3 "$BLUTTER_DIR/blutter.py" "\$@"
+EOF
+    chmod 755 /usr/local/bin/blutter
+    # blutter.py imports its dependencies lazily, so --help alone proves little: also check what
+    # the first run needs to build a Dart runtime (Python modules, capstone and ICU, the toolchain).
+    local missing="" t
+    blutter --help > /dev/null 2>&1 || missing="blutter.py"
+    python3 -c "import elftools, requests" 2> /dev/null || missing="$missing pyelftools/requests"
+    pkg-config --exists capstone icu-i18n || missing="$missing capstone/ICU (pkg-config)"
+    for t in cmake ninja g++ git; do command -v "$t" > /dev/null || missing="$missing $t"; done
+    [ -z "$missing" ] || record_build_failure "other" "blutter" "missing:${missing}"
+    return 0
+}
+
 function ios_tools_soft_install() {
     goodecho "[+] Installing iOS tooling (libimobiledevice utilities, ipsw)"
     install_dependencies "libimobiledevice-utils ideviceinstaller libusbmuxd-tools usbmuxd ifuse"

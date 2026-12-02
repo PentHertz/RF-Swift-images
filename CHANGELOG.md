@@ -4,6 +4,28 @@
 
 ### Added
 
+- `android`: Blutter (`blutter`, `blutter_soft_install`), reverse engineering of Flutter apps
+  from their Dart AOT snapshot (Android `libapp.so`, arm64): `blutter <app.apk | lib/arm64-v8a>
+  <outdir>` writes the assembly with Dart symbols, the object pool (`pp.txt`, `objs.txt`), an IDA
+  script and a Frida template. It complements reFlutter, which patches the app instead. The
+  first run for an app's Dart version needs the network and takes a few minutes: Blutter reads
+  the version from the Flutter engine, sparse-clones that Dart SDK and builds a runtime for it,
+  then caches it in `/mobile/blutter`. Upstream has no releases: pinned to a commit
+  (`BLUTTER_COMMIT`, tracked as manual in `check_tool_versions.py`).
+
+- `reversing`: rev.ng (`revng`, `revng_soft_install`), the LLVM/QEMU based binary analysis
+  framework and decompiler: `revng quick artifact emit-c-as-single-file <binary> | revng ptml`
+  decompiles a whole program, `revng project init <binary>` keeps a project to refine names
+  and types. amd64 only (upstream runs on Linux x86-64 only), in `/opt/revng`, about 4 GB
+  unpacked. rev.ng publishes one rolling build with no versions, checksums or signatures, so
+  builds take the newest one, record its archive name (with the commit) in
+  `/opt/revng/REVNG_BUILD`, check its files against the `checksums.sha256` it ships and check
+  that it decompiles a test program. `revng update` updates it in a container.
+
+## v1.5.0 (2026-11-30)
+
+### Added
+
 - `hardware`: zteOnu (`zteonu`), which opens the factory / telnet mode of ZTE ONUs (GPON and
   XGS-PON fibre terminals) through their webFac HTTP interface and checks the temporary
   credentials with a telnet login; `--telnet` makes root telnet permanent. Built with

@@ -50,8 +50,8 @@ Integrity checks are kept where upstream publishes checksums:
 **Still pinned** (the build installs exactly the version in the script): Kaleido (v1.x is a
 different distribution), LLVM (toolchain major, bump deliberately), scapy (locked for Mirage),
 CRC RevEng and delsum (rare releases), Binary Refinery (built from source), cpu_rec and binbloom
-(pinned by the commit of their release tag), CRC Beagle and crchack (no releases: pinned to a
-commit), and the vendor downloads Burp Suite and Little Snitch.
+(pinned by the commit of their release tag), CRC Beagle, crchack and Blutter (no releases:
+pinned to a commit), and the vendor downloads Burp Suite and Little Snitch.
 
 ## Tracking upstream against a reviewed version
 
@@ -169,6 +169,7 @@ describe how safe it is to bump that fallback.
 | burp | 2026.11.3 | `network_common.sh` | https://portswigger.net/burp/releases |
 | little-snitch | 1.1.1 | `corebuild.sh` | https://obdev.at/products/littlesnitch/ |
 | crchack | commit `0f40f3e` | `corebuild.sh` | https://github.com/resilar/crchack/commits (no releases; move `CRCHACK_COMMIT`) |
+| blutter | commit `4a60ac6` | `mobile_software.sh` | https://github.com/worawit/blutter/commits/main (no releases; move `BLUTTER_COMMIT`) |
 | crcbeagle | commit `86e54fb` | `corebuild.sh` | https://github.com/colinoflynn/crcbeagle/commits (no releases; move `CRCBEAGLE_COMMIT`) |
 
 > Old Python versions are not pinned here: tools that need one (bluing and Mirage need 3.10)
@@ -190,3 +191,7 @@ by hand when you refresh the artifact:
   lr2021 / esp-sdr-bridge firmware, libresdr B2xx images, quictls openssl fork
 - **URH** — installed via the PentHertz `urh-ng` repackage (`sdr_softwares.sh`, pinned at the
   repackage version, not upstream URH). Bump by cutting a new `urh-ng` release first.
+- **rev.ng** (`reverse_software.sh`): a rolling build with no versions, checksums or signatures.
+  Builds take the newest archive (its name carries the commit, kept in
+  `/opt/revng/REVNG_BUILD`), check it against the `checksums.sha256` inside it and decompile a
+  test program. Nothing to bump.

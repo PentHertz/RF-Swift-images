@@ -152,6 +152,77 @@ function binwalk_soft_install() {
 	install_dependencies "binwalk"
 }
 
+# rev.ng (rev.ng Labs): binary analysis framework and decompiler built on LLVM and QEMU.
+# `revng quick artifact emit-c-as-single-file <binary> | revng ptml` decompiles a whole program;
+# `revng project init <binary>` keeps a project (revng.yml) to refine names and types. Upstream
+# runs on Linux x86-64 only. It publishes one rolling, self-contained build (about 550 MB .tar.xz)
+# with no versions, checksums or signatures (HTTPS only), so builds take the newest one, record
+# its file name (it carries the commit) in /opt/revng/REVNG_BUILD, and check that it decompiles a
+# small program. config.json is what upstream's install.sh writes, so `revng update` works.
+REVNG_UPDATE_URL='https://rev.ng/downloads/revng-distributable/${BRANCH}.tar.xz'
+
+function revng_soft_install() {
+    goodecho "[+] Installing rev.ng (binary analysis framework and decompiler)"
+    if [ "$(uname -m)" != "x86_64" ]; then
+        criticalecho-noexit "[-] rev.ng: Linux x86-64 only upstream, skipping on $(uname -m)"
+        return 0
+    fi
+    install_dependencies "curl xz-utils build-essential python3"
+    local url tmp name
+    # master.tar.xz redirects to the newest build's archive
+    url=$(curl -fsSL --head -L -o /dev/null -w '%{url_effective}' \
+        "https://rev.ng/downloads/revng-distributable/master.tar.xz" 2> /dev/null || true)
+    case "$url" in
+        https://*.tar.xz) ;;
+        *) record_build_failure "net" "revng" "could not resolve the newest build"; return 0 ;;
+    esac
+    name=$(basename "$url")
+    tmp=$(mktemp -d)
+    if ! installfromnet curl -fsSL -o "$tmp/$name" "$url"; then
+        record_build_failure "net" "revng" "download failed ($name)"
+        rm -rf "$tmp"; return 0
+    fi
+    rm -rf /opt/revng && mkdir -p /opt/revng
+    if ! tar --extract --xz --strip-components=1 --no-same-owner --file "$tmp/$name" -C /opt/revng \
+        || [ ! -x /opt/revng/revng ]; then
+        record_build_failure "other" "revng" "unexpected archive layout ($name)"
+        rm -rf "$tmp" /opt/revng; return 0
+    fi
+    rm -rf "$tmp"
+    # The archive lists its files' SHA-256: catches a damaged download or extraction (not
+    # tampering, since the list comes in the same archive)
+    if ! (cd /opt/revng && sha256sum --quiet -c checksums.sha256 > /dev/null 2>&1); then
+        record_build_failure "other" "revng" "files do not match the archive's checksums.sha256 ($name)"
+        rm -rf /opt/revng; return 0
+    fi
+    python3 - "$name" "$REVNG_UPDATE_URL" << 'PY'
+import json, os, sys
+top = sorted(os.listdir("/opt/revng"))
+json.dump({"user": "", "pass": "", "update-url": sys.argv[2], "branch": "master",
+           "last-archive": sys.argv[1], "top-level-files": top},
+          open("/opt/revng/config.json", "w"), indent=2)
+PY
+    echo "$name" > /opt/revng/REVNG_BUILD
+    cat > /usr/local/bin/revng << 'EOF'
+#!/bin/sh
+exec /opt/revng/revng "$@"
+EOF
+    chmod 755 /usr/local/bin/revng
+    # Decompile the tutorial's program and look for its function in the C output
+    tmp=$(mktemp -d)
+    printf '%s\n' '#define WEAK __attribute__((weak))' 'WEAK int triple(int x) { return x * 3; }' \
+        'int main(int argc, char *argv[]) { return triple(argc); }' > "$tmp/example.c"
+    if gcc -O1 -o "$tmp/example" "$tmp/example.c" \
+        && (cd "$tmp" && revng quick artifact emit-c-as-single-file example | revng ptml) 2> /dev/null \
+            | grep -q ' triple(.*{$'; then
+        goodecho "[+] rev.ng installed (${name%.tar.xz}): revng quick / revng project"
+    else
+        record_build_failure "other" "revng" "decompiling a test program failed (${name})"
+    fi
+    rm -rf "$tmp"
+    return 0
+}
+
 function cutter_soft_install() { # TODO: fix installation
 	ARCH=$(uname -m)
 
