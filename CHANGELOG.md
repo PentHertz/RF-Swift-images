@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.6.0 (2026-12-02)
 
 ### Added
 
@@ -21,6 +21,12 @@
   builds take the newest one, record its archive name (with the commit) in
   `/opt/revng/REVNG_BUILD`, check its files against the `checksums.sha256` it ships and check
   that it decompiles a test program. `revng update` updates it in a container.
+
+### Changed
+
+- Known-good fallbacks moved to the current releases: uv `0.13.12`, ipsw `3.1.758`, and the
+  `llm` image's Node.js `v24.23.0` with its SHA-256s (both architectures, from the release's
+  `SHASUMS256.txt`). Builds already took these newest releases; this only changes the fallback.
 
 ## v1.5.0 (2026-11-30)
 

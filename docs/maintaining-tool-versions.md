@@ -118,8 +118,8 @@ describe how safe it is to bump that fallback.
 | Tool | Version | File | Upstream |
 |------|---------|------|----------|
 | jadx | 1.5.7 | `mobile_software.sh` | skylot/jadx |
-| ipsw | 3.1.756 | `mobile_software.sh` | blacktop/ipsw |
-| uv | 0.13.10 | `corebuild.sh` | astral-sh/uv |
+| ipsw | 3.1.758 | `mobile_software.sh` | blacktop/ipsw |
+| uv | 0.13.12 | `corebuild.sh` | astral-sh/uv |
 | arduino-ide | 2.3.11 | `hardware.sh` | arduino/arduino-ide |
 | imhex | 1.38.1 | `reverse_software.sh` | WerWolv/ImHex |
 | whispercpp | 1.9.6 | `llm_software.sh` | ggml-org/whisper.cpp |
@@ -137,7 +137,7 @@ describe how safe it is to bump that fallback.
 |------|---------|------|----------------|
 | geckodriver | 0.37.1 | `ad_software.sh` | update `GECKODRIVER_SHA256_LINUX64` / `_AARCH64` |
 | kaleido | 0.2.1 | `reverse_software.sh` | v1.x is pip-only (no prebuilt binary) + has SHA consts |
-| node-llm | 24.22.3 | `llm_software.sh` | tracks the **v24 LTS** line on purpose; update `LLM_NODE_SHA256_*` |
+| node-llm | 24.23.0 | `llm_software.sh` | tracks the **v24 LTS** line on purpose; update `LLM_NODE_SHA256_*` |
 | craft | 0.6.1 | `llm_software.sh` | update `CRAFT_SHA256_X86_64` / `_AARCH64` / `_RISCV64` |
 | ghidra | 12.2 | `reverse_software.sh` | `ghidra_date` must match the release build date |
 | die | 4.0.0 | `reverse_software.sh` | since 4.0 the `.deb` is named by Ubuntu codename; uses `noble` until a `resolute` build ships. 4.0.0 regresses against 3.21 (see the script comment) |

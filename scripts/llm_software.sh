@@ -9,9 +9,9 @@ LLM_SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LLM_SKILLS_ROOT="/opt/llm-skills"
 
 # Node.js LTS from nodejs.org: REA needs ^22.23.4 || ^24.22.1, Ubuntu 26.04 ships 22.22.
-LLM_NODE_VERSION="v24.22.3"  # known-good (with the SHA256s below); the build takes the newest v24.x
-LLM_NODE_SHA256_X64="4f2b175a6d53a5c617a80dba2676238a0688cef28c6da4eba35c7d844e66fcfb"
-LLM_NODE_SHA256_ARM64="6e51a2ada00f0011cc266f65d98922b403d7ad88f809ca2aa615a5fe1ce6e86c"
+LLM_NODE_VERSION="v24.23.0"  # known-good (with the SHA256s below); the build takes the newest v24.x
+LLM_NODE_SHA256_X64="2fc22187ff0f84142061112bb34fa8e1f5161172f0735b8aa98ba45917fa2369"
+LLM_NODE_SHA256_ARM64="2887a787e600588c0bac69748f8544b5627aff1e6957634225e6f59940297d7b"
 
 CRAFT_VERSION="0.6.1"  # known-good (with the SHA256s below); the build takes the newest release
 CRAFT_SHA256_X86_64="83ec0730c9117f399122b315c63ed4c3a8d31ac55bddd74cb8b33cd2f76ef704"
