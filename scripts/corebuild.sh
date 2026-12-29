@@ -228,7 +228,7 @@ install_go() {
     ARCH=$(uname -m)
     
     # Define URL and version
-    GO_VERSION="1.27.4" # known-good; the build takes the newest stable release from go.dev
+    GO_VERSION="1.27.5" # known-good; the build takes the newest stable release from go.dev
     BASE_URL="https://go.dev/dl/"
 
     case "$ARCH" in
@@ -310,7 +310,7 @@ function uvpython_install() { # Avoid terrible long builds
     install_dependencies "clang libclang-dev llvm-dev build-essential"
     [ -d /root/thirdparty ] || mkdir /root/thirdparty
     cd /root/thirdparty
-    UV_VERSION="0.13.12"  # known-good; the build takes the newest release
+    UV_VERSION="0.14.0"  # known-good; the build takes the newest release
     UV_VERSION=$(latest_release_version astral-sh/uv "$UV_VERSION" \
         "https://github.com/astral-sh/uv/releases/download/@V@/uv-installer.sh")
     installfromnet "wget" "https://github.com/astral-sh/uv/releases/download/$UV_VERSION/uv-installer.sh"
@@ -376,7 +376,7 @@ EOF
 # update public key (mygo.json in the repo). SEE_VERSION is the known-good fallback.
 # Automatic update checks start off (updater.json, like the other tools' update checks);
 # Settings > Updates turns them back on.
-SEE_VERSION="0.3.14"
+SEE_VERSION="0.4.7"
 SEE_UPDATE_PUBKEY="zqudRNfvgRsHbNMYIlH4FywgyKmPrAl4w64zAbhFhFk="
 
 # see_verify ARCHIVE SIGNATURE_BASE64: ed25519 signature of the archive's SHA-256 digest.
@@ -679,6 +679,17 @@ function crchack_soft_install() {
 function pycrc_soft_install() {
     goodecho "[+] Installing pycrc"
     install_dependencies "pycrc"
+}
+
+# gmpy2: fast multiple-precision integers, rationals and floats (GMP, MPFR, MPC) for Python:
+# modular inverses and roots (iroot, invert, powmod), primality, CRT-style number theory in
+# crypto scripts. Ubuntu package for the system python3.
+function gmpy2_soft_install() {
+    goodecho "[+] Installing gmpy2"
+    install_dependencies "python3-gmpy2"
+    python3 -c 'import gmpy2; assert gmpy2.is_prime(2**127 - 1) and gmpy2.iroot(27**3, 3) == (27, True)' \
+        || record_build_failure "apt" "gmpy2" "python3 cannot use gmpy2"
+    return 0
 }
 
 # ent: entropy, chi-square, mean, Monte Carlo pi and serial correlation of a file (`ent fw.bin`,

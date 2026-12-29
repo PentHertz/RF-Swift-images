@@ -271,16 +271,17 @@ EOF
 #   u220-fpv-gui       Tk front end for it; u220-fpv-generate makes the test signals
 # Host tools track master; FPVCAPTURE_REVIEWED_COMMIT is the last commit reviewed, and a newer one
 # adds a "review" entry to the build report. The boot files are pinned to a release by SHA-256.
-FPVCAPTURE_REVIEWED_COMMIT="5b0318bc99cdda4a1cf5314b3dd3d33f43c477aa"   # reviewed 2026-11-23
-FPVCAPTURE_RELEASE="v0.1"
+FPVCAPTURE_REVIEWED_COMMIT="5d81f97619a4ff9d7c2f7016a5c5a9dabc895d4f"   # reviewed 2026-12-29 (= tag v0.2)
+FPVCAPTURE_RELEASE="v0.2"
 FPVCAPTURE_BOOTFILES=(
-    "e200 e200-fpv-spectrum-ui-20261120-bootfiles.tar.gz 45d88a8dc51883e38eb4b19caaf664d006819aebeb47a50e5ea51284bc226e59"
-    "e310 e310-fpv-spectrum-ui-20261120-bootfiles.tar.gz c343133c982d74c72f2c5b4a13541beb8544e03c80ae9c2bb84cf4b45b35761b"
+    "e200 e200-fpv-v0.2-bootfiles.tar.gz 404c60d964ed9fbe3f028dae294bdb9bb5533408ed929b6952351102b9ca5cab"
+    "e310 e310-fpv-v0.2-bootfiles.tar.gz 9ef3d313b78ae1f8e8d45821a3fc1e5da7584a7938bd9209e4363bbfc56e152b"
 )
 
 function fpvcapture_sdrhacks_install() {
     goodecho "[+] Installing fpv_capture (AntSDR E200/E310 FPV scanner): boot files and host tools"
-    install_dependencies "python3-numpy python3-pil python3-tk fonts-dejavu-core libssl-dev pkg-config g++ curl"
+    # python3-pil.imagetk: the GUI's photo preview (colour mode, v0.2) imports PIL.ImageTk
+    install_dependencies "python3-numpy python3-pil python3-pil.imagetk python3-tk fonts-dejavu-core libssl-dev pkg-config g++ curl"
     local top="${FPVCAPTURE_DIR:-/rftools/sdr/fpv_capture}" bindir="${FPVCAPTURE_BIN_DIR:-/usr/local/bin}"
     local head spec board file sum latest tmp
     mkdir -p "$(dirname "$top")"

@@ -566,6 +566,142 @@ EOF
     return 0
 }
 
+# Open Suite (open-web-security): proxy-first web testing suite (Proxy, Repeater, Intruder,
+# Collaborator, Sequencer, Decoder, Comparer) with the ZAP engine for crawling and scanning,
+# AGPL-3.0. Its Linux AppImage, built and uploaded by its GitHub Actions workflow, bundles a Java
+# runtime, the engine and a testing Chromium. Releases are timestamped (several a day) with a
+# SHA256SUMS each: builds take the newest, verify the AppImage against that release's
+# SHA256SUMS, and record the tag in /opt/opensuite/RELEASE. amd64 only: the arm64 AppImage needs
+# the distribution's Chromium and chromedriver, which Ubuntu ships as a snap only.
+# Collaborator uses ProjectDiscovery's public interactsh servers (oast.*), like nuclei; the
+# engine runs with ZAP's -silent, so it makes no update or telemetry requests of its own.
+function opensuite_soft_install() {
+    goodecho "[+] Installing Open Suite (web security testing suite)"
+    if [ "$(uname -m)" != "x86_64" ]; then
+        criticalecho-noexit "[-] Open Suite: amd64 only here (the arm64 AppImage needs a non-snap Chromium), skipping on $(uname -m)"
+        return 0
+    fi
+    # What the bundled Chromium and the Java GUI load from the system
+    install_dependencies "curl libnss3 libgbm1 libasound2t64 libatk-bridge2.0-0t64 libatk1.0-0t64 libxkbcommon0 libxcomposite1 libxdamage1 libxrandr2 libcups2t64 libpango-1.0-0 libcairo2 libxrender1 libxi6 libxtst6 libdrm2 libxres1 fonts-liberation"
+    local repo="https://github.com/open-web-security/open-suite" tag tmp app="opensuite-linux-x64.appimage"
+    # The newest release's tag, read once from the /releases/latest redirect, so the AppImage and
+    # SHA256SUMS come from the same release even when a newer one is published meanwhile
+    tag=$(curl -fsSL -o /dev/null -w '%{url_effective}' -L "$repo/releases/latest" 2> /dev/null | sed -n 's#.*/releases/tag/##p')
+    if [ -z "$tag" ]; then
+        record_build_failure "net" "opensuite" "could not resolve the newest release"
+        return 0
+    fi
+    tmp=$(mktemp -d)
+    if ! installfromnet curl -fsSL -o "$tmp/SHA256SUMS" "$repo/releases/download/$tag/SHA256SUMS" \
+        || ! installfromnet curl -fsSL -o "$tmp/$app" "$repo/releases/download/$tag/$app"; then
+        record_build_failure "net" "opensuite" "download failed ($tag)"
+        rm -rf "$tmp"; return 0
+    fi
+    if ! (cd "$tmp" && grep " ${app}\$" SHA256SUMS | sha256sum -c - > /dev/null); then
+        record_build_failure "net" "opensuite" "checksum mismatch ($app, $tag)"
+        rm -rf "$tmp"; return 0
+    fi
+    # No FUSE in a container: unpack the AppImage instead of mounting it
+    chmod 755 "$tmp/$app"
+    if ! (cd "$tmp" && "./$app" --appimage-extract > /dev/null) || [ ! -x "$tmp/squashfs-root/AppRun" ]; then
+        record_build_failure "other" "opensuite" "AppImage extraction failed ($tag)"
+        rm -rf "$tmp"; return 0
+    fi
+    rm -rf /opt/opensuite
+    mv "$tmp/squashfs-root" /opt/opensuite
+    rm -rf "$tmp"
+    echo "$tag" > /opt/opensuite/RELEASE
+    printf '#!/bin/sh\nexec /opt/opensuite/AppRun "$@"\n' > /usr/local/bin/opensuite
+    chmod 755 /usr/local/bin/opensuite
+    # Chromium refuses to run as root with its sandbox: turn on the app's own setting (Settings >
+    # Tools > Browser > run without a sandbox) for root, written with the bundled Java so the
+    # java.util.prefs store gets its exact layout
+    tmp=$(mktemp -d)
+    cat > "$tmp/SetPref.java" << 'EOF'
+public class SetPref {
+    public static void main(String[] a) throws Exception {
+        java.util.prefs.Preferences p = java.util.prefs.Preferences.userRoot().node("opensuite.v1");
+        p.put("browser.noSandbox", "true");
+        p.flush();
+    }
+}
+EOF
+    /opt/opensuite/usr/lib/runtime/bin/java "$tmp/SetPref.java" 2> /dev/null \
+        || record_build_failure "other" "opensuite" "could not preset browser.noSandbox"
+    rm -rf "$tmp"
+    # The bundled Java starts and runs Open Suite's main() (--print-scale prints and exits headless)
+    if JAVA_TOOL_OPTIONS=-Dopensuite.probe=1 opensuite --print-scale 2>&1 | grep -q "Picked up JAVA_TOOL_OPTIONS"; then
+        goodecho "[+] Open Suite ${tag} installed in /opt/opensuite (opensuite)"
+    else
+        record_build_failure "other" "opensuite" "opensuite --print-scale did not start ($tag)"
+    fi
+    return 0
+}
+
+# CVEDeck (HACKER2025998/cvedeck, MIT): an offline desktop library of public vulnerabilities,
+# exploits and patches (NVD, KEV, EPSS, Exploit-DB, Metasploit, nuclei, ATT&CK, Vulhub, OSV) with
+# an optional AI assistant (Anthropic, OpenAI or Gemini key, stored in its database). Nothing is
+# bundled: the first start downloads about 0.7 GB of feeds (no API key needed), then every 12 h
+# (Settings, or `cvedeck --sync` headless). A young single-maintainer project: the release .deb,
+# built by its GitHub Actions from the v0.2.0 tag, was reviewed on 2026-12-14 (no updater, only
+# the documented data sources and AI APIs) and is pinned by SHA-256. Re-review before bumping.
+# amd64 only (no other Linux builds upstream).
+CVEDECK_VERSION="0.2.0"
+CVEDECK_SHA256="60ef6917513f4cdd563dafcac0634ac1a6c43dbcde37628deb41c8d088a68c29"   # reviewed 2026-12-14
+
+function cvedeck_soft_install() {
+    goodecho "[+] Installing CVEDeck ${CVEDECK_VERSION} (offline vulnerability and exploit library)"
+    if [ "$(uname -m)" != "x86_64" ]; then
+        criticalecho-noexit "[-] CVEDeck: amd64 only upstream, skipping on $(uname -m)"
+        return 0
+    fi
+    install_dependencies "curl python3"
+    local deb="CVEDeck_${CVEDECK_VERSION}_amd64.deb" tmp data
+    tmp=$(mktemp -d)
+    if ! installfromnet curl -fsSL -o "$tmp/$deb" \
+            "https://github.com/HACKER2025998/cvedeck/releases/download/v${CVEDECK_VERSION}/$deb"; then
+        record_build_failure "net" "cvedeck" "download failed ($deb)"
+        rm -rf "$tmp"; return 0
+    fi
+    if ! echo "${CVEDECK_SHA256}  $tmp/$deb" | sha256sum -c - > /dev/null; then
+        record_build_failure "net" "cvedeck" "checksum mismatch ($deb)"
+        rm -rf "$tmp"; return 0
+    fi
+    # Pulls libwebkit2gtk-4.1-0 and libgtk-3-0 from Ubuntu
+    if ! DEBIAN_FRONTEND=noninteractive installfromnet apt-get install -y "$tmp/$deb"; then
+        record_build_failure "apt" "cvedeck" "apt install of $deb failed"
+        rm -rf "$tmp"; return 0
+    fi
+    rm -rf "$tmp"
+    # WebKitGTK as root in a container: its bubblewrap sandbox cannot create namespaces, and the
+    # DMABUF renderer paints blank windows over forwarded X11. Both stay overridable.
+    cat > /usr/local/bin/cvedeck << 'EOF'
+#!/bin/sh
+export WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS="${WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS:-1}"
+export WEBKIT_DISABLE_DMABUF_RENDERER="${WEBKIT_DISABLE_DMABUF_RENDERER:-1}"
+exec /usr/bin/cvedeck "$@"
+EOF
+    chmod 755 /usr/local/bin/cvedeck
+    # Let CVEDeck create its (empty) database, querying it headless, then turn off its automatic
+    # AI write-ups: once a key is saved they run on every sync (up to 12 model calls each).
+    # Settings > AI turns them back on.
+    data="$HOME/.local/share/io.github.hacker2025998.cvedeck"
+    mkdir -p "$data"
+    if /usr/bin/cvedeck --versions rfswift probe 2> /dev/null | grep -q "^rfswift probe: 0 vulns"; then
+        python3 - "$data/cvedeck.db" << 'PY' || record_build_failure "other" "cvedeck" "could not preset ai_auto=0"
+import sqlite3, sys
+c = sqlite3.connect(sys.argv[1])
+c.execute("INSERT INTO settings (key, value) VALUES ('ai_auto', '0') "
+          "ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+c.commit()
+PY
+        goodecho "[+] CVEDeck installed: cvedeck (first start downloads about 0.7 GB of feeds)"
+    else
+        record_build_failure "other" "cvedeck" "cvedeck --versions did not run (${CVEDECK_VERSION})"
+    fi
+    return 0
+}
+
 function beef_soft_install() {
     colorecho "[+] Installing BeEF"
     export TERM=xterm
@@ -635,7 +771,7 @@ function trufflehog_script_install() {
 }
 
 function burpsuite_community_install() { # TODO: only working well on x86_64 with the GUI :/
-    local version="${1:-2026.11.3}"
+    local version="${1:-2026.12.4}"
     local install_dir="/opt/burpsuite"
     local arch=$(uname -m)
     

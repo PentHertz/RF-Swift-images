@@ -9,14 +9,14 @@ LLM_SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LLM_SKILLS_ROOT="/opt/llm-skills"
 
 # Node.js LTS from nodejs.org: REA needs ^22.23.4 || ^24.22.1, Ubuntu 26.04 ships 22.22.
-LLM_NODE_VERSION="v24.23.0"  # known-good (with the SHA256s below); the build takes the newest v24.x
-LLM_NODE_SHA256_X64="2fc22187ff0f84142061112bb34fa8e1f5161172f0735b8aa98ba45917fa2369"
-LLM_NODE_SHA256_ARM64="2887a787e600588c0bac69748f8544b5627aff1e6957634225e6f59940297d7b"
+LLM_NODE_VERSION="v24.24.0"  # known-good (with the SHA256s below); the build takes the newest v24.x
+LLM_NODE_SHA256_X64="e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17"
+LLM_NODE_SHA256_ARM64="1d72b6c0f94bed300f455af7a57c373b1b899cf6768c51176b336a200db5de31"
 
-CRAFT_VERSION="0.6.1"  # known-good (with the SHA256s below); the build takes the newest release
-CRAFT_SHA256_X86_64="83ec0730c9117f399122b315c63ed4c3a8d31ac55bddd74cb8b33cd2f76ef704"
-CRAFT_SHA256_AARCH64="b4255ac806e2a598b9fc6dba4e8ed2190e49baafd2f68dd7e037f3294e472941"
-CRAFT_SHA256_RISCV64="d82468c2daef97811f0b9b63dba523516860f238d46873ad6fbccccadedd62c1"
+CRAFT_VERSION="0.7.0"  # known-good (with the SHA256s below); the build takes the newest release
+CRAFT_SHA256_X86_64="841e9967166df83413f03642c367716fd3f0f0175d5b3dc8617d5e79502b9df5"
+CRAFT_SHA256_AARCH64="6578e92a0749ddef28a97eac93f7a52d73e8599932b34c9c0a0b0c91a3d0c6a9"
+CRAFT_SHA256_RISCV64="a98b0b538d88701da4fbb4ea5cef80ece3ec883643ec90f23ae80d9e1165b7b3"
 
 WHISPERCPP_VERSION="v1.9.6"  # known-good; the build takes the newest release
 
@@ -416,11 +416,11 @@ EOF
 # release; PENTESTAI_REVIEWED_VERSION is the last one read for this install (MCP launch command,
 # acceptable-use consent, opt-in telemetry, PyPI version check), and a newer build adds a "review"
 # entry to the build report.
-# Acceptable Use Policy: `ptai start` asks for it once and records the answer in
-# ~/.pentest-ai/aup-consent.txt, but its MCP tools never ask. The image does not accept it for the
+# Acceptable Use Policy: `ptai start` and the other scanning CLI commands ask for it once and record
+# the answer in ~/.pentest-ai/aup-consent.txt, but its MCP tools never ask. The image does not accept it for the
 # operator: the agents start the server through `ptai-mcp`, which refuses to start until that file
 # exists, and `ptai-aup` shows pentest-ai's own prompt.
-PENTESTAI_REVIEWED_VERSION="1.6.2"   # read 2026-11-24
+PENTESTAI_REVIEWED_VERSION="1.7.0"   # read 2026-12-29 (1.6.2 -> 1.7.0)
 
 function pentestai_soft_install() {
     goodecho "[+] Installing pentest-ai (ptai)"
@@ -452,7 +452,7 @@ function pentestai_soft_install() {
     cat > /usr/local/bin/ptai-mcp << 'EOF'
 #!/bin/sh
 # pentest-ai MCP server (stdio), as the agents start it: `ptai mcp`. pentest-ai asks for its
-# Acceptable Use Policy in `ptai start` only, not in its MCP tools, so this wrapper starts the
+# Acceptable Use Policy in its CLI commands, not in its MCP tools, so this wrapper starts the
 # server once the operator has accepted it on this machine: run `ptai-aup` once, in a terminal.
 consent="${PENTEST_AI_CONFIG_DIR:-$HOME/.pentest-ai}/aup-consent.txt"
 case "${PENTEST_AI_AUP_ACCEPTED:-}" in
@@ -478,7 +478,10 @@ if has_consent():
     sys.exit(0)
 if not sys.stdin.isatty():
     sys.exit("pentest-ai: run ptai-aup in a terminal: the operator has to answer it")
-sys.exit(0 if ensure_consent(interactive=True) else 1)'
+ensure_consent(interactive=True)
+# Since 1.7.0 a consent that cannot be saved counts for that run only: succeed only once it is on disk
+if not has_consent():
+    sys.exit(f"pentest-ai: not accepted, or {CONSENT_PATH} could not be written")'
 EOF
     chmod 0755 /usr/local/bin/ptai-mcp /usr/local/bin/ptai-aup
     "$py" -I -c 'import engine.aup_consent, mcp_server.server' \

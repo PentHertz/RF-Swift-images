@@ -255,9 +255,10 @@ as the operator, in a terminal:
 ptai-aup          # pentest-ai's own prompt: you have written authorization for every target, and accept the AUP and Terms
 ```
 
-Answering `yes` writes `~/.pentest-ai/aup-consent.txt`. Mount `~/.pentest-ai` to keep it, along
-with pentest-ai's findings database. `rm ~/.pentest-ai/aup-consent.txt` revokes it. Upstream asks
-only in `ptai start`; its MCP tools never ask. So the agents start the server through `ptai-mcp`,
+Answering `yes` writes `~/.pentest-ai/aup-consent.txt`. Mount `~/.pentest-ai` to keep it, and
+`~/.local/share/pentest-ai` for its findings database (`findings.db`, or set `PTAI_DB_PATH`).
+`rm ~/.pentest-ai/aup-consent.txt` revokes it. Upstream asks in `ptai start` and its other scanning
+CLI commands; its MCP tools never ask. So the agents start the server through `ptai-mcp`,
 which runs upstream's `ptai mcp` (stdio) only once that file exists. Until then an agent shows the
 server as failed, and you restart the agent after accepting. `PENTEST_AI_AUP_ACCEPTED=1` is
 pentest-ai's own switch for scripts. Set it only if you accept the AUP that way; the image never
@@ -685,7 +686,7 @@ Choices made when the Decepticon pack, pentest-ai and Cairn were added, and why.
   in `llm-skills search` and `enable <pack>:<keyword>`; check with `llm-skills list <pack>` before
   enabling a broad keyword.
 - **pentest-ai's consent is enforced in front of its MCP server.** Upstream asks for its
-  acceptable-use consent only in `ptai start`; its MCP tools do not check it, so agents could use
+  acceptable-use consent in its CLI commands only; its MCP tools do not check it, so agents could use
   it without anyone having accepted. The agents are registered with `ptai-mcp`, which starts
   `ptai mcp` only once `ptai-aup` recorded the operator's acceptance (or
   `PENTEST_AI_AUP_ACCEPTED` is set). The image never accepts it on anyone's behalf: build state in

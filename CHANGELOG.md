@@ -22,11 +22,54 @@
   `/opt/revng/REVNG_BUILD`, check its files against the `checksums.sha256` it ships and check
   that it decompiles a test program. `revng update` updates it in a container.
 
+- `corebuild` and every image built on it: gmpy2 (`gmpy2_soft_install`, Ubuntu's
+  `python3-gmpy2`), fast multiple-precision arithmetic for crypto scripts (`iroot`, `invert`,
+  `powmod`, `is_prime`), checked at build. (`pdftotext` and the other Poppler tools were
+  already in every image, through `poppler-utils`.)
+- `reversing`: SageMath (passagemath, `sage`, `sage-python`) is now built by default, for
+  crypto work: finite fields, elliptic curves and discrete logs, LLL, Coppersmith
+  `small_roots`. amd64 and arm64 (no riscv64 wheels), about 4.0 GB installed.
+- `network`: Open Suite (`opensuite`, `opensuite_soft_install`), a proxy-first web testing
+  suite on the ZAP engine: Proxy, Repeater, Intruder, Collaborator, Sequencer, Decoder,
+  Comparer and a scanner (AGPL-3.0). amd64 only: its arm64 build needs a non-snap Chromium. Its
+  releases are timestamped, several a day, so builds take the newest, check the AppImage against
+  that release's `SHA256SUMS`, unpack it in `/opt/opensuite` (about 1 GB, its own Java runtime
+  and Chromium) and record the tag in `/opt/opensuite/RELEASE`. Its browser runs without the
+  Chromium sandbox, which refuses to start as root (the app's own setting, preset for root).
+  Collaborator uses ProjectDiscovery's public interactsh servers, as nuclei does.
+- `network`: CVEDeck (`cvedeck`, `cvedeck_soft_install`), an offline desktop library of public
+  vulnerabilities, exploits and patches (NVD, KEV, EPSS, Exploit-DB, Metasploit, nuclei, ATT&CK,
+  Vulhub, OSV), with an optional AI assistant. amd64 only. It is a young single-maintainer
+  project, so the v0.2.0 `.deb` (built by its GitHub Actions) was reviewed and is pinned by
+  SHA-256; a newer release shows up in `check_tool_versions.py` for review. Its feeds (about
+  0.7 GB) download on first start, not at build. Its automatic AI write-ups, which run on every
+  sync once a key is saved, are preset off (`ai_auto=0`; Settings turns them on). The wrapper
+  sets WebKitGTK's container switches (no bubblewrap sandbox, no DMABUF renderer) when unset.
+
 ### Changed
 
-- Known-good fallbacks moved to the current releases: uv `0.13.12`, ipsw `3.1.758`, and the
-  `llm` image's Node.js `v24.23.0` with its SHA-256s (both architectures, from the release's
-  `SHASUMS256.txt`). Builds already took these newest releases; this only changes the fallback.
+- Burp Suite Community `2026.11.3→2026.12.4` (pinned: this is the version installed).
+- `sdr_hacks`: fpv_capture moves to v0.2: colour PAL/NTSC in frequency-lock mode on the AntSDR
+  E200/E310 and steadier continuous capture. The SD-card boot files are the v0.2 release's,
+  pinned by SHA-256 (same file layout; the bitstreams and web UI match the reviewed source),
+  and the host tools are reviewed up to `5d81f97` (the v0.2 tag). The U220 test transmitter's
+  GUI gains a colour mode with a photo preview, which needs `python3-pil.imagetk` (added).
+- `llm`: pentest-ai reviewed up to 1.7.0 (`PENTESTAI_REVIEWED_VERSION`). Its opt-outs, consent
+  file and `ptai mcp` are unchanged, and its MCP tools still never ask for consent, so `ptai-mcp`
+  stays in front of them. Since 1.7.0 its findings go to `~/.local/share/pentest-ai/findings.db`
+  (`docs/llm.md` now says to mount that too), and a consent that cannot be saved counts for one
+  run only: `ptai-aup` now succeeds only once the consent file is on disk.
+- Known-good fallbacks moved to the current releases: uv `0.14.0`, ipsw `3.1.764`, See `0.4.7`,
+  bkcrack `1.8.2`, Go `1.27.5`, SDRangel `8.4.0`, Craft Anything `0.7.0` and the `llm` image's
+  Node.js `v24.24.0`, the last two with their SHA-256s from the releases' checksum files. Builds
+  already took these newest releases; this only changes the fallback. uv 0.14's breaking
+  changes do not touch the flags the scripts use; it now rejects wheels with duplicate entries
+  (`UV_INSECURE_NO_ZIP_VALIDATION=1` is upstream's opt-out).
+
+### Fixed
+
+- `reversing`: SageMath's build check always failed. It compared `factor(2^64 + 1)`, a
+  Factorization, with an integer, which is never equal; it now compares the list of factors.
 
 ## v1.5.0 (2026-11-30)
 

@@ -23,7 +23,7 @@ function sdrangel_soft_install() {
 	[ -d /root/thirdparty ] || mkdir /root/thirdparty
 	cd /root/thirdparty
 	# v8+ ships per-Ubuntu .debs directly (the old v7 sdrangel-<build>-master.tar.gz is gone)
-	local SDRANGEL_VERSION="8.2.0"  # known-good; the build takes the newest release
+	local SDRANGEL_VERSION="8.4.0"  # known-good; the build takes the newest release
 	SDRANGEL_VERSION=$(latest_release_version f4exb/sdrangel "$SDRANGEL_VERSION" \
 		"https://github.com/f4exb/sdrangel/releases/download/v@V@/sdrangel_@V@_ubuntu-26.04_amd64.deb")
 	local deb="sdrangel_${SDRANGEL_VERSION}_ubuntu-26.04_amd64.deb"

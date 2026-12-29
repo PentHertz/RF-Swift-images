@@ -765,7 +765,7 @@ function volatility3_soft_install() {
 # ---------------------------------------------------------------------------
 # bkcrack (kimci86, Zlib): known-plaintext attack on legacy ZipCrypto archives, common for
 # encrypted firmware ZIPs. Built from the newest release's source, so every architecture gets it.
-BKCRACK_VERSION="1.8.1"   # known-good; the build takes the newest release
+BKCRACK_VERSION="1.8.2"   # known-good; the build takes the newest release
 
 function bkcrack_soft_install() {
     goodecho "[+] Installing bkcrack"
@@ -800,8 +800,7 @@ function fpylll_soft_install() {
 }
 
 # SageMath through passagemath (pip packages of Sage, prebuilt for Python 3.14 on x86_64 and aarch64;
-# none for riscv64). OPT-IN: about 1.3 GB of wheels, roughly 4 to 5 GB installed, so reversing.docker
-# leaves it commented. Install in a running container: cd /root/scripts && ./entrypoint.sh sage_soft_install
+# none for riscv64), for crypto work in the reversing image: about 1.3 GB of wheels, 4.0 GB installed.
 # Own venv in /opt/sage (it also carries fpylll for `sage-python`); `sage` and `sage-python` on PATH.
 function sage_soft_install() {
     goodecho "[+] Installing SageMath (passagemath)"
@@ -828,7 +827,8 @@ function sage_soft_install() {
         printf '#!/bin/sh\nexec /opt/sage/bin/%s "$@"\n' "$b" > "/usr/local/bin/$b"
         chmod 755 "/usr/local/bin/$b"
     done
-    sage -c 'assert factor(2^64 + 1) == 274177 * 67280421310721' \
+    # factor() returns a Factorization, which never equals an Integer: compare its list
+    sage -c 'assert list(factor(2^64 + 1)) == [(274177, 1), (67280421310721, 1)]' \
         || record_build_failure "other" "sage" "sage -c smoke test failed"
     return 0
 }

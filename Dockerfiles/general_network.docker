@@ -105,6 +105,10 @@ RUN ./entrypoint.sh caido_soft_install && \
 # automation framework (`zap -cmd -autorun /abs/path/plan.yaml`)
 RUN ./entrypoint.sh zaproxy_soft_install
 
+# Open Suite: proxy-first web testing suite (Proxy, Repeater, Intruder, Collaborator) on the ZAP
+# engine, AGPL-3.0. Newest timestamped release, checked against its SHA256SUMS (amd64 only).
+RUN ./entrypoint.sh opensuite_soft_install
+
 # Recent-CVE exploit PoCs, pinned to reviewed commits - authorized testing only
 # (docs/network-exploit-pocs.md). Installed, never run at build.
 RUN ./entrypoint.sh sip2shell_soft_install && \
@@ -120,6 +124,10 @@ RUN ./entrypoint.sh sip2shell_soft_install && \
 RUN ./entrypoint.sh exploitdb_soft_install && \
 	./entrypoint.sh routersploit_soft_install && \
 	./entrypoint.sh poc_in_github_soft_install
+
+# CVEDeck: offline vulnerability / exploit library (NVD, KEV, EPSS, Exploit-DB, Metasploit, nuclei,
+# ATT&CK, Vulhub), reviewed v0.2.0 pinned by SHA-256 (amd64 only). Feeds download on first start.
+RUN ./entrypoint.sh cvedeck_soft_install
 
 # OSINT
 RUN ./entrypoint.sh wiretapper_soft_install_fromsource
