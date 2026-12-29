@@ -68,6 +68,12 @@
 
 ### Fixed
 
+- `sdr_light`: gr-htra builds again. Upstream's 2026-12-16 update (HTRA API 0.55.113) makes its
+  CMake accept only a private copy of the HTRA API staged in `/opt/gr-htra` by its own
+  `install.sh` ("Private HTRA SDK is missing"), so the build of the whole GNU Radio layer
+  failed. The installer now runs that script on the registered clone; the bundled libusb and
+  libgomp stay in `/opt/gr-htra`, linked through an RPATH. An old `/opt/gr-htra` from the
+  previous installer is replaced, and a failure is recorded instead of stopping the layer.
 - `reversing`: SageMath's build check always failed. It compared `factor(2^64 + 1)`, a
   Factorization, with an integer, which is never equal; it now compares the list of factors.
 
