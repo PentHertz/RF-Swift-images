@@ -29,22 +29,32 @@ function mirage_soft_install() {
     goodecho "[+] Installing Mirage"
     [ -d /root/thirdparty ] || mkdir -p /root/thirdparty
     cd /root/thirdparty
-    # Mirage needs Python 3.10: take it from uv (every arch) instead of relying on
-    # bluing_soft_install having put a python3.10 on the system first.
-    if ! uv python install 3.10; then
-        record_build_failure "python" "mirage" "uv python install 3.10 failed"
+    # Mirage 1.3 (PentHertz/mirage2): RCayre/mirage, deprecated upstream, ported to Python 3.12+ and
+    # scapy 2.6-2.8. It runs on the system Python, whose readline is GNU readline: uv's standalone
+    # Pythons use libedit, where Tab completion in Mirage's interpreter did nothing. The venv sees
+    # the system site-packages so that matplotlib (with numpy, pillow, contourpy) and psutil come
+    # from Ubuntu: riscv64 has no wheels for them and would build them from source. scapy is not
+    # pinned: Mirage 1.3 works with scapy 2.5 to 2.8, so it uses the image's scapy if there is one
+    # (Ubuntu's python3-scapy) and pip installs the newest one otherwise.
+    install_dependencies "python3-venv python3-matplotlib python3-psutil"
+    rm -rf /opt/mirage-env mirage2
+    if ! python3 -m venv --system-site-packages /opt/mirage-env; then
+        record_build_failure "python" "mirage" "python3 -m venv failed"
         return 0
     fi
-    uv venv --clear --seed --python 3.10 /opt/mirage-env
-    source /opt/mirage-env/bin/activate
-    installfromnet "git" "clone" "https://github.com/RCayre/mirage"
-    cd mirage/
-    pip install .
-    # LOCKED: Mirage's ble.py calls HCI_Cmd_LE_Host_Supported / HCI_Cmd_Connect_Accept_Timeout /
-    # HCI_Cmd_LE_Start_Encryption_Request, which scapy renamed or removed after 2.5.0 (2.8.0
-    # breaks BLE connect/encryption). Do not bump; see docs/maintaining-tool-versions.md.
-    pip install scapy==2.5.0
-    deactivate
+    if ! installfromnet git clone https://github.com/PentHertz/mirage2.git \
+        || ! installfromnet /opt/mirage-env/bin/pip install ./mirage2; then
+        record_build_failure "pip" "mirage" "install of PentHertz/mirage2 failed"
+        return 0
+    fi
+    # Loads every protocol stack and lists the modules; HOME is a scratch directory so that
+    # ~/.mirage is not written into the image
+    local tmp listing
+    tmp=$(mktemp -d)
+    listing=$(HOME="$tmp" /opt/mirage-env/bin/mirage --list 2>&1 || true)
+    grep -q "ble_scan" <<< "$listing" \
+        || record_build_failure "other" "mirage" "mirage --list does not list the modules"
+    rm -rf "$tmp"
     
     goodecho "[+] Creating mirage wrapper script"
     cat > /usr/sbin/mirage << 'EOF'

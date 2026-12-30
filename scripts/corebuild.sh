@@ -376,7 +376,7 @@ EOF
 # update public key (mygo.json in the repo). SEE_VERSION is the known-good fallback.
 # Automatic update checks start off (updater.json, like the other tools' update checks);
 # Settings > Updates turns them back on.
-SEE_VERSION="0.4.7"
+SEE_VERSION="0.4.8"
 SEE_UPDATE_PUBKEY="zqudRNfvgRsHbNMYIlH4FywgyKmPrAl4w64zAbhFhFk="
 
 # see_verify ARCHIVE SIGNATURE_BASE64: ed25519 signature of the archive's SHA-256 digest.

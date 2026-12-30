@@ -765,7 +765,7 @@ function volatility3_soft_install() {
 # ---------------------------------------------------------------------------
 # bkcrack (kimci86, Zlib): known-plaintext attack on legacy ZipCrypto archives, common for
 # encrypted firmware ZIPs. Built from the newest release's source, so every architecture gets it.
-BKCRACK_VERSION="1.8.2"   # known-good; the build takes the newest release
+BKCRACK_VERSION="1.8.3"   # known-good; the build takes the newest release
 
 function bkcrack_soft_install() {
     goodecho "[+] Installing bkcrack"
@@ -973,7 +973,7 @@ EOF
 # it: `uv pip install --python /opt/refinery/bin/python <package>`. The units sit at the END of
 # PATH (ENV in reversing.docker), so a unit named like a system tool (rev, lzma, zstd, bat, ...)
 # never replaces that tool; run such a unit as /opt/refinery/bin/<unit>. The build log lists them.
-REFINERY_VERSION="0.11.3"
+REFINERY_VERSION="0.11.4"
 
 function refinery_soft_install() {
     goodecho "[+] Installing Binary Refinery"

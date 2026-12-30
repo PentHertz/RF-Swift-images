@@ -48,7 +48,7 @@ Integrity checks are kept where upstream publishes checksums:
 | geckodriver | **TLS only**: Mozilla publishes `.asc` signatures but no checksum file. The pinned SHA256 still applies when the known-good version is installed |
 
 **Still pinned** (the build installs exactly the version in the script): Kaleido (v1.x is a
-different distribution), LLVM (toolchain major, bump deliberately), scapy (locked for Mirage),
+different distribution), LLVM (toolchain major, bump deliberately),
 CRC RevEng and delsum (rare releases), Binary Refinery (built from source), cpu_rec and binbloom
 (pinned by the commit of their release tag), CRC Beagle, crchack and Blutter (no releases:
 pinned to a commit), and the vendor downloads Burp Suite and Little Snitch.
@@ -103,8 +103,7 @@ Each pin has a **class** that says how safe a bump is:
 > geckodriver / Kaleido / Node / Craft Anything carry `SHA256` constants that must match the
 > new artifact; DIE and sdrangel encode the version in the **asset file name** (and DIE 4.0.0
 > dropped the Ubuntu build, sdrangel v8 dropped the tarball); hostapd needs a matching
-> `hostapd-<ver>-wpe.patch` from aircrack-ng; and **scapy is locked** because Mirage calls
-> `HCI_Cmd_*` names that scapy renamed after 2.5.0 (bumping breaks BLE).
+> `hostapd-<ver>-wpe.patch` from aircrack-ng.
 
 ## Tracked pins
 
@@ -125,12 +124,12 @@ describe how safe it is to bump that fallback.
 | whispercpp | 1.9.6 | `llm_software.sh` | ggml-org/whisper.cpp |
 | cyberether | 1.20.1 | `sdr_softwares.sh` | luigifcruz/CyberEther |
 | qflipper | 1.3.3 | `rf_tools.sh` | flipperdevices/qFlipper (x86_64 AppImage only) |
-| see | 0.4.7 | `corebuild.sh` | wibus-wee/see (amd64, arm64) |
-| bkcrack | 1.8.2 | `reverse_software.sh` | kimci86/bkcrack (source tarball of the release tag) |
+| see | 0.4.8 | `corebuild.sh` | wibus-wee/see (amd64, arm64) |
+| bkcrack | 1.8.3 | `reverse_software.sh` | kimci86/bkcrack (source tarball of the release tag) |
 | delsum | 1.0.0 | `corebuild.sh` | 8051Enthusiast/delsum (built with `cargo install --locked` from crates.io) |
 | fq | 0.18.0 | `corebuild.sh` | wader/fq (amd64, arm64; riscv64 uses Ubuntu's package) |
 | zteonu | 0.1.3 | `hardware.sh` | Septrum101/zteOnu (`go install` of the release tag, every arch) |
-| binary-refinery | 0.11.3 | `reverse_software.sh` | PyPI `binary-refinery` (source package with Cython extensions) |
+| binary-refinery | 0.11.4 | `reverse_software.sh` | PyPI `binary-refinery` (source package with Cython extensions) |
 
 ### needs-care
 
@@ -160,9 +159,8 @@ describe how safe it is to bump that fallback.
 
 ### locked (do not bump)
 
-| Tool | Version | File | Why |
-|------|---------|------|-----|
-| scapy | 2.5.0 | `rf_tools.sh` (Mirage venv) | Mirage's `ble.py` uses `HCI_Cmd_LE_Host_Supported`, `HCI_Cmd_Connect_Accept_Timeout`, `HCI_Cmd_LE_Start_Encryption_Request`; scapy renamed/removed these after 2.5.0, so a newer scapy breaks Mirage's BLE connect/encryption. The other (unpinned) scapy uses in the repo are unaffected. |
+None at the moment. scapy was locked at 2.5.0 for Mirage, whose BLE code used `HCI_Cmd_*` names
+scapy renamed after 2.5.0; Mirage 1.3 (`PentHertz/mirage2`) uses the new names, so scapy floats.
 
 ### manual (vendor downloads — check the URL by hand)
 
@@ -174,7 +172,7 @@ describe how safe it is to bump that fallback.
 | blutter | commit `4a60ac6` | `mobile_software.sh` | https://github.com/worawit/blutter/commits/main (no releases; move `BLUTTER_COMMIT`) |
 | crcbeagle | commit `86e54fb` | `corebuild.sh` | https://github.com/colinoflynn/crcbeagle/commits (no releases; move `CRCBEAGLE_COMMIT`) |
 
-> Old Python versions are not pinned here: tools that need one (bluing and Mirage need 3.10)
+> Old Python versions are not pinned here: tools that need one (bluing needs 3.10)
 > get it from `uv python install <ver>` and a `uv venv --seed --python <ver>` venv behind a
 > wrapper. uv serves current patch releases for amd64, arm64 and riscv64.
 

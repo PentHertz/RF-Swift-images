@@ -9,7 +9,7 @@ It will NOT blindly rewrite anything risky. Each tool has a class:
   simple     - the version is a standalone string; `--bump` can edit it in place.
   needs-care - a bump also requires changing a SHA256, an asset/file name, a companion
                patch, or crosses a major version. `--bump` refuses these and says why.
-  locked     - must stay pinned (e.g. scapy, held for Mirage BLE compatibility).
+  locked     - must stay pinned (none at the moment; scapy was, for Mirage, until Mirage 1.3).
   manual     - vendor download with no machine-readable "latest"; check the URL by hand.
 
 Usage:
@@ -142,9 +142,7 @@ MANIFEST = {
                     "note": "PentHertz repackage of MicroPhase UHD"},
 
     # ---- locked: must not be bumped ----
-    "scapy":       {"file": "rf_tools.sh", "pat": r'scapy==(?P<ver>[\d.]+)',
-                    "source": ("pypi", "scapy"), "cls": "locked",
-                    "note": "Mirage's ble.py uses HCI_Cmd_* names scapy renamed after 2.5.0; bumping breaks BLE"},
+    # (none: scapy was locked for Mirage until PentHertz/mirage2 1.3 ported it to scapy 2.6-2.8)
 
     # ---- manual: vendor downloads, no machine-readable 'latest' ----
     "burp":        {"file": "network_common.sh", "pat": r'\$\{1:-(?P<ver>[\d.]+)\}',

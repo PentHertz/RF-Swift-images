@@ -48,7 +48,15 @@
 
 ### Changed
 
+- `bluetooth`: Mirage now comes from `PentHertz/mirage2` (Mirage 1.3), RCayre/mirage ported to
+  Python 3.12+ and scapy 2.6-2.8, and runs on the system Python 3.14 with the image's current
+  scapy instead of uv's Python 3.10 with scapy locked at 2.5.0. Tab completion in its interpreter
+  works again: uv's standalone Pythons use libedit, which ignored Mirage's readline binding.
+  Its interpreter also starts without a usable physical keyboard (parameter suggestions are
+  turned off instead of crashing), several NameError/AttributeError paths are fixed, and the
+  build checks that `mirage --list` lists the modules. scapy is no longer locked.
 - Burp Suite Community `2026.11.3→2026.12.4` (pinned: this is the version installed).
+- Binary Refinery `0.11.3→0.11.4` (pinned: this is the version installed).
 - `sdr_hacks`: fpv_capture moves to v0.2: colour PAL/NTSC in frequency-lock mode on the AntSDR
   E200/E310 and steadier continuous capture. The SD-card boot files are the v0.2 release's,
   pinned by SHA-256 (same file layout; the bitstreams and web UI match the reviewed source),
@@ -59,8 +67,8 @@
   stays in front of them. Since 1.7.0 its findings go to `~/.local/share/pentest-ai/findings.db`
   (`docs/llm.md` now says to mount that too), and a consent that cannot be saved counts for one
   run only: `ptai-aup` now succeeds only once the consent file is on disk.
-- Known-good fallbacks moved to the current releases: uv `0.14.0`, ipsw `3.1.764`, See `0.4.7`,
-  bkcrack `1.8.2`, Go `1.27.5`, SDRangel `8.4.0`, Craft Anything `0.7.0` and the `llm` image's
+- Known-good fallbacks moved to the current releases: uv `0.14.0`, ipsw `3.1.764`, See `0.4.8`,
+  bkcrack `1.8.3`, Go `1.27.5`, SDRangel `8.4.0`, Craft Anything `0.7.0` and the `llm` image's
   Node.js `v24.24.0`, the last two with their SHA-256s from the releases' checksum files. Builds
   already took these newest releases; this only changes the fallback. uv 0.14's breaking
   changes do not touch the flags the scripts use; it now rejects wheels with duplicate entries
