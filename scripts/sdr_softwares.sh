@@ -1012,7 +1012,9 @@ function qradiolink_soft_install () {
 	install_dependencies "libspeex-dev libspeexdsp-dev libcodec2-dev libopus-dev libpulse-dev libasound2-dev portaudio19-dev libsndfile1-dev libvorbis-dev libflac-dev libftdi1-dev gnuradio-dev gr-osmosdr libvolk-dev libboost-all-dev libconfig++-dev libprotobuf-dev protobuf-compiler libsamplerate0-dev libjpeg-dev liblimesuite-dev libsoapysdr-dev libuhd-dev"
 	[ -d /rftools/sdr ] || mkdir /rftools/sdr
 	cd /rftools/sdr
-	gitinstall "https://codeberg.org/qradiolink/qradiolink" "qradiolink_soft_install"
+	# `|| true`: a Codeberg outage (HTTP 504 on every retry) must not stop the whole layer; the
+	# check below records the failure instead
+	gitinstall "https://codeberg.org/qradiolink/qradiolink" "qradiolink_soft_install" || true
 	if [ ! -f qradiolink/build_debian.sh ]; then
 		record_build_failure "git" "qradiolink" "clone failed or build_debian.sh missing"
 		return 0

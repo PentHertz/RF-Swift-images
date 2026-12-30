@@ -72,7 +72,8 @@
   `build_debian.sh` now runs `qmake6`, which stopped at "Unknown module(s) in QT: multimedia
   multimediawidgets" with only Qt 5's multimedia installed. The installer now installs the Qt 6
   packages upstream lists (`qt6-multimedia-dev`, `qmake6`, `qt6-base-dev`, ...), records a
-  failure instead of stopping the layer, and `qradiolink` creates `~/.config/qradiolink` before
+  failure instead of stopping the layer (also when Codeberg is unreachable: a 504 on every
+  clone retry stopped the arm64 `sdr_full` build), and `qradiolink` creates `~/.config/qradiolink` before
   starting: without it qradiolink exits at start-up ("I/O error while reading configuration
   file"), as in a fresh container.
 - `sdr_light`: gr-htra builds again. Upstream's 2026-12-16 update (HTRA API 0.55.113) makes its
