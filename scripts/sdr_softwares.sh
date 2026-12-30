@@ -1006,14 +1006,31 @@ function dumphfdl_soft_install () {
 function qradiolink_soft_install () {
 	goodecho "[+] Installing qradiolink"
 	install_dependencies "libftdi1-dev libftdi-dev libusb-1.0-0-dev libzmq3-dev cppzmq-dev"
-	install_dependencies "qtmultimedia5-dev libqt5multimedia5-plugins"
-	install_dependencies "libspeex-dev libspeexdsp-dev libcodec2-dev libopus-dev libpulse-dev libasound2-dev portaudio19-dev libsndfile1-dev libvorbis-dev libflac-dev libftdi1-dev gnuradio-dev gr-osmosdr libvolk-dev libboost-all-dev libconfig++-dev libprotobuf-dev protobuf-compiler libsamplerate0-dev libjpeg-dev"
+	# Qt 6 since upstream's port (2026-12-18): build_debian.sh runs qmake6, and the GUI needs
+	# Qt Multimedia (its FFmpeg backend ships in libqt6multimedia6); list from upstream's README
+	install_dependencies "qmake6 qt6-base-dev qt6-multimedia-dev qt6-image-formats-plugins qt6-tools-dev gstreamer1.0-qt6"
+	install_dependencies "libspeex-dev libspeexdsp-dev libcodec2-dev libopus-dev libpulse-dev libasound2-dev portaudio19-dev libsndfile1-dev libvorbis-dev libflac-dev libftdi1-dev gnuradio-dev gr-osmosdr libvolk-dev libboost-all-dev libconfig++-dev libprotobuf-dev protobuf-compiler libsamplerate0-dev libjpeg-dev liblimesuite-dev libsoapysdr-dev libuhd-dev"
 	[ -d /rftools/sdr ] || mkdir /rftools/sdr
 	cd /rftools/sdr
 	gitinstall "https://codeberg.org/qradiolink/qradiolink" "qradiolink_soft_install"
+	if [ ! -f qradiolink/build_debian.sh ]; then
+		record_build_failure "git" "qradiolink" "clone failed or build_debian.sh missing"
+		return 0
+	fi
 	cd qradiolink
-	sh ./build_debian.sh
-	ln -s $(pwd)/build/qradiolink /usr/local/bin/qradiolink
+	if bash ./build_debian.sh && [ -x build/qradiolink ]; then
+		# qradiolink stops at start-up ("I/O error while reading configuration file") when
+		# ~/.config/qradiolink does not exist yet, as in a fresh container: create it first
+		cat > /usr/local/bin/qradiolink << EOF
+#!/bin/sh
+mkdir -p "\$HOME/.config/qradiolink"
+exec "$(pwd)/build/qradiolink" "\$@"
+EOF
+		chmod 755 /usr/local/bin/qradiolink
+	else
+		record_build_failure "build" "qradiolink" "build_debian.sh (qmake6 + make) failed"
+	fi
+	return 0
 }
 
 function AIScatcher_soft_install () {
