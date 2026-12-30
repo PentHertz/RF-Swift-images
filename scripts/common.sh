@@ -85,9 +85,21 @@ function print_build_report() {
     return 0
 }
 
+# installfromnet CMD...: run CMD, retrying up to 5 times.
+# When a submodule fetch fails, git clone --recursive leaves its directory behind and every
+# retry then dies on "destination path already exists". So for a direct "git clone", remove
+# what the failed attempt created (never a directory that was there before the call).
 function installfromnet() {
-    local attempt status=1
+    local attempt status=1 clone_dir=""
     if [ "$#" -eq 0 ]; then return 2; fi
+    if [ "$1" = "git" ] && [ "${2:-}" = "clone" ]; then
+        clone_dir="${*: -1}"
+        # no explicit directory: git derives it from the URL
+        case "$clone_dir" in
+            *://*) clone_dir="${clone_dir%/}"; clone_dir="${clone_dir##*/}"; clone_dir="${clone_dir%.git}" ;;
+        esac
+        if [ -e "$clone_dir" ]; then clone_dir=""; fi
+    fi
     for attempt in 1 2 3 4 5; do
         colorecho "[Internet][Download] Try number: $attempt"
         if "$@"; then
@@ -95,6 +107,7 @@ function installfromnet() {
         else
             status=$?
         fi
+        if [ -n "$clone_dir" ]; then rm -rf -- "$clone_dir"; fi
         if [ "$attempt" -lt 5 ]; then sleep 15; fi
     done
     return "$status"
