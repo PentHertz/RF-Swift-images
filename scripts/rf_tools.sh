@@ -43,7 +43,7 @@ function mirage_soft_install() {
         return 0
     fi
     if ! installfromnet git clone https://github.com/PentHertz/mirage2.git \
-        || ! installfromnet /opt/mirage-env/bin/pip install ./mirage2; then
+        || ! installfromnet rfswift_pip /opt/mirage-env/bin/python install ./mirage2; then
         record_build_failure "pip" "mirage" "install of PentHertz/mirage2 failed"
         return 0
     fi
@@ -600,7 +600,8 @@ function chameleon_ultra_soft_install() {
     cd /rftools/nfc
     gitinstall "https://github.com/RfidResearchGroup/ChameleonUltra.git" "chameleon_ultra_soft_install"
     cd ChameleonUltra/software
-    if ! uv sync; then
+    # uv.lock already pins every version and hash: keep upstream's lock, no release-age limit
+    if ! env -u UV_EXCLUDE_NEWER uv sync; then
         record_build_failure "python" "ChameleonUltra CLI" "uv sync failed"
         return 0
     fi
@@ -1140,7 +1141,8 @@ function artemis_soft_install () {
     which uv || curl -LsSf https://astral.sh/uv/install.sh | sh
     export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
     goodecho "[+] Installing Artemis dependencies with uv sync"
-    uv sync
+    # uv.lock already pins every version and hash: keep upstream's lock, no release-age limit
+    env -u UV_EXCLUDE_NEWER uv sync
     cat > /usr/sbin/Artemis <<'EOF'
 #!/bin/bash
 export PATH="/root/.local/bin:/root/.cargo/bin:$PATH"
@@ -1232,12 +1234,12 @@ function sweyntooth_soft_install() {
     if [ -d sweyntooth_bluetooth_low_energy_attacks ]; then
         cd sweyntooth_bluetooth_low_energy_attacks
         python3 -m venv .venv
-        ./.venv/bin/pip install -r requirements.txt \
+        rfswift_pip ./.venv/bin/python install -r requirements.txt \
             || record_build_failure "pip" "sweyntooth" "requirements install failed"
         # BLESMPServer (libs/smp_server), the C++ SMP extension esp32_hci_desync.py imports, built
         # into the venv. Upstream's install script calls `make build`, a target its Makefile does not
         # have, and its `make install` runs whatever `python` is first on PATH.
-        installfromnet ./.venv/bin/pip install ./libs/smp_server \
+        installfromnet rfswift_pip ./.venv/bin/python install ./libs/smp_server \
             && ./.venv/bin/python -c 'import BLESMPServer' \
             || record_build_failure "build" "sweyntooth smp_server" "BLESMPServer build failed"
         rm -rf libs/smp_server/build libs/smp_server/*.egg-info

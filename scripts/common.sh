@@ -194,12 +194,99 @@ function pick_version() {
     echo "$newest"
 }
 
-# latest_release_version OWNER/REPO KNOWN_GOOD [URL_TEMPLATE...]: pick_version for a GitHub
-# project, using its newest release tag.
-function latest_release_version() {
-    local repo="$1"
+# Minimum age, in days, of a GitHub release before a build takes it. Hijacked releases are
+# usually caught within days, so a newer one waits and the build uses known-good meanwhile.
+# 0 turns the wait off.
+RFSWIFT_MIN_RELEASE_AGE_DAYS="${RFSWIFT_MIN_RELEASE_AGE_DAYS:-7}"
+[[ "$RFSWIFT_MIN_RELEASE_AGE_DAYS" =~ ^[0-9]+$ ]] || RFSWIFT_MIN_RELEASE_AGE_DAYS=7
+RFSWIFT_MIN_RELEASE_AGE_DAYS=$((10#$RFSWIFT_MIN_RELEASE_AGE_DAYS))
+
+# The same wait for PyPI and npm: uv, pip (26.1 or newer, see rfswift_pip) and npm then only see
+# package versions, dependencies included, uploaded before the limit. Set for the installers
+# only, not in the image's environment.
+if [ "$RFSWIFT_MIN_RELEASE_AGE_DAYS" -gt 0 ]; then
+    export UV_EXCLUDE_NEWER="${RFSWIFT_MIN_RELEASE_AGE_DAYS} days"
+    export PIP_UPLOADED_PRIOR_TO="P${RFSWIFT_MIN_RELEASE_AGE_DAYS}D"
+    npm_config_before=$(date -u -d "${RFSWIFT_MIN_RELEASE_AGE_DAYS} days ago" +%Y-%m-%dT%H:%M:%SZ)
+    export npm_config_before
+fi
+
+# Ubuntu's pip (25.1) ignores PIP_UPLOADED_PRIOR_TO without a word, and so do virtualenvs made
+# from it. Installs therefore run through this pinned pip, straight from its wheel; the system
+# pip is not replaced.
+RFSWIFT_PIP_VERSION="26.3.1"   # released 2026-12-10
+RFSWIFT_PIP_SHA256="5a08f47025d7d2502ca1434017098ba9ad26ab253cbfde8065aa4accc0d22afb"
+RFSWIFT_PIP_URL="https://files.pythonhosted.org/packages/81/58/267b69da183283de67d6f1567dca30b7725f556a5a96451a096e426097e4/pip-${RFSWIFT_PIP_VERSION}-py3-none-any.whl"
+RFSWIFT_PIP_DIR="${RFSWIFT_PIP_DIR:-/opt/rfswift/pip}"
+
+# rfswift_pip PYTHON ARGS...: pip ARGS for that interpreter (a virtualenv's python installs into
+# the virtualenv), with the release-age wait. Fails rather than install without the wait.
+function rfswift_pip() {
+    local python="$1" wheel="$RFSWIFT_PIP_DIR/pip-${RFSWIFT_PIP_VERSION}-py3-none-any.whl"
     shift
-    pick_version "$repo" "$(version_from_tag "$(github_latest_tag "$repo")")" "$@"
+    if [ "$RFSWIFT_MIN_RELEASE_AGE_DAYS" -eq 0 ]; then "$python" -m pip "$@"; return; fi
+    if ! echo "$RFSWIFT_PIP_SHA256  $wheel" | sha256sum -c --status - 2>/dev/null; then
+        mkdir -p "$RFSWIFT_PIP_DIR"
+        # stdout is left to pip, callers may read it
+        if ! installfromnet curl -fsSL --max-time 60 -o "$wheel" "$RFSWIFT_PIP_URL" >&2 \
+            || ! echo "$RFSWIFT_PIP_SHA256  $wheel" | sha256sum -c --status -; then
+            rm -f "$wheel"
+            record_build_failure "download" "pip ${RFSWIFT_PIP_VERSION}" "download or SHA256 check failed" >&2
+            return 1
+        fi
+    fi
+    "$python" "$wheel/pip" "$@"
+}
+
+# Plain `pip install` / `pip3 install` in the installers get the wait too, in the active
+# virtualenv if there is one. Other pip commands are untouched.
+function _rfswift_pip_command() {
+    local cmd="$1"
+    shift
+    case "${1:-}" in
+        install|download|wheel) rfswift_pip python3 "$@" ;;
+        *) command "$cmd" "$@" ;;
+    esac
+}
+function pip() { _rfswift_pip_command pip "$@"; }
+function pip3() { _rfswift_pip_command pip3 "$@"; }
+
+# github_release_changed_at OWNER/REPO TAG: epoch seconds of the release's last change, the
+# newest of its publication date and its files' upload dates (so a file replaced in an old
+# release counts as new). Read from the release web pages: no API call, so no rate limit.
+# These dates are set by GitHub; commit and tag dates, which an author can forge, are in
+# another format and ignored. Prints nothing when either page cannot be read.
+function github_release_changed_at() {
+    local page assets published uploaded newest re='datetime="[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z"'
+    page=$(curl -fsSL --max-time 30 "https://github.com/$1/releases/tag/$2" 2>/dev/null) || return 0
+    assets=$(curl -fsSL --max-time 30 "https://github.com/$1/releases/expanded_assets/$2" 2>/dev/null) || return 0
+    published=$(grep -oE "$re" <<< "$page" | cut -d'"' -f2 | sort | tail -n1 || true)
+    uploaded=$(grep -oE "$re" <<< "$assets" | cut -d'"' -f2 | sort | tail -n1 || true)
+    if [ -z "$published" ] || [ -z "$uploaded" ]; then return 0; fi
+    newest=$(printf '%s\n%s\n' "$published" "$uploaded" | sort | tail -n1)
+    date -u -d "$newest" +%s 2>/dev/null || true
+}
+
+# latest_release_version OWNER/REPO KNOWN_GOOD [URL_TEMPLATE...]: pick_version for a GitHub
+# project, using its newest release tag once that release is RFSWIFT_MIN_RELEASE_AGE_DAYS old.
+function latest_release_version() {
+    local repo="$1" good="$2" tag newest changed age min="$RFSWIFT_MIN_RELEASE_AGE_DAYS"
+    shift
+    tag=$(github_latest_tag "$repo")
+    newest=$(version_from_tag "$tag")
+    if [ "$min" -gt 0 ] && version_gt "$newest" "$good"; then
+        changed=$(github_release_changed_at "$repo" "$tag")
+        if [ -z "$changed" ]; then
+            note_version_fallback "$repo" "release date of $newest not readable" "$good"
+            echo "$good"; return 0
+        fi
+        age=$(( $(date +%s) - changed ))
+        if [ "$age" -lt $((min * 86400)) ]; then
+            note_version_fallback "$repo" "$newest was released or changed less than $min days ago" "$good"
+            echo "$good"; return 0
+        fi
+    fi
+    pick_version "$repo" "$newest" "$@"
 }
 
 # Best-effort apt install: try the whole list, and if that fails fall back to

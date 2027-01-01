@@ -212,7 +212,7 @@ function targetedkerberoast_soft_install() {
     if [ -d targetedKerberoast ]; then
         cd targetedKerberoast
         python3 -m venv venv
-        ./venv/bin/pip install -r requirements.txt \
+        rfswift_pip ./venv/bin/python install -r requirements.txt \
             || record_build_failure "pip" "targetedKerberoast" "requirements install failed"
         cat > /usr/local/bin/targetedKerberoast <<WRAP
 #!/bin/bash

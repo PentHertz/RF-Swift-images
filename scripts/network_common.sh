@@ -1335,7 +1335,7 @@ function ssrfmap_soft_install() {
                 || record_build_failure "pip" "SSRFmap" "uv sync failed"
         elif [ -f requirements.txt ]; then
             python3 -m venv venv
-            ./venv/bin/pip install -r requirements.txt \
+            rfswift_pip ./venv/bin/python install -r requirements.txt \
                 || record_build_failure "pip" "SSRFmap" "requirements install failed"
         else
             record_build_failure "pip" "SSRFmap" "neither uv.lock (with uv) nor requirements.txt to install from"
@@ -1438,41 +1438,75 @@ function feroxbuster_soft_install() {
     return 0
 }
 
+# Nuclei is pinned on purpose (engine and templates), it does not float to the newest release:
+# on 2027-01-01 a stolen ProjectDiscovery token shipped credential-stealing templates, validly
+# signed, in nuclei-templates v10.5.6, and the signing key leaked. Bump only after reviewing
+# the template diff (look for new `code:` and `javascript:` blocks), never on a signature alone.
+NUCLEI_VERSION="3.11.1"   # released 2026-08-08
+NUCLEI_SHA256_AMD64="ea63d4ae232808cd7c6bc00d0142428e231fab59dae01042246097d195835ab6"
+NUCLEI_SHA256_ARM64="8044e3d9768ba0a744b2872c1a87e813006f013da97ca9f50f7661a4203bec07"
+NUCLEI_TEMPLATES_VERSION="10.5.5"   # released 2026-12-27, last release before the compromise
+NUCLEI_TEMPLATES_COMMIT="7d56adf81c64cc2473d828efbbf728b926667db1"
+
+# Fetch exactly commit $1 of nuclei-templates into $2. Git checks the content against the
+# commit hash, so a moved or re-created tag cannot change what gets installed.
+function _nuclei_templates_fetch() {
+    rm -rf "$2"
+    git init -q "$2" \
+        && git -C "$2" fetch -q --depth 1 https://github.com/projectdiscovery/nuclei-templates.git "$1" \
+        && git -C "$2" checkout -q --detach FETCH_HEAD \
+        && [ "$(git -C "$2" rev-parse HEAD)" = "$1" ]
+}
+
 function nuclei_soft_install() {
     # Nuclei (ProjectDiscovery): template-based vulnerability scanner (HTTP, DNS, TCP, SSL,
-    # headless...). Upstream release binary on amd64/arm64, `go install` elsewhere; the
-    # community templates are fetched into ~/nuclei-templates (`nuclei -ut` refreshes them).
-    goodecho "[+] Installing Nuclei"
-    install_dependencies "unzip"
-    local arch tag ver tmp asset
+    # headless...). Pinned release binary on amd64/arm64, pinned `go install` elsewhere; the
+    # community templates go into ~/nuclei-templates with automatic updates turned off.
+    # `nuclei -ut` still updates them by hand, to whatever upstream serves at that moment.
+    goodecho "[+] Installing Nuclei ${NUCLEI_VERSION} (templates ${NUCLEI_TEMPLATES_VERSION})"
+    install_dependencies "unzip git"
+    local arch="" sha="" tmp asset
     case "$(uname -m)" in
-        x86_64|amd64)  arch="amd64" ;;
-        aarch64|arm64) arch="arm64" ;;
-        *)             arch="" ;;
+        x86_64|amd64)  arch="amd64"; sha="$NUCLEI_SHA256_AMD64" ;;
+        aarch64|arm64) arch="arm64"; sha="$NUCLEI_SHA256_ARM64" ;;
     esac
+    tmp=$(mktemp -d)
     if [ -n "$arch" ]; then
-        tmp=$(mktemp -d)
-        tag=$(curl -fsSL -o /dev/null -w '%{url_effective}' https://github.com/projectdiscovery/nuclei/releases/latest | sed 's#.*/tag/##')
-        ver="${tag#v}"
-        asset="nuclei_${ver}_linux_${arch}.zip"
-        if [ -n "$ver" ] \
-            && installfromnet wget -q -O "$tmp/$asset" "https://github.com/projectdiscovery/nuclei/releases/download/${tag}/${asset}" \
-            && installfromnet wget -q -O "$tmp/checksums.txt" "https://github.com/projectdiscovery/nuclei/releases/download/${tag}/nuclei_${ver}_checksums.txt" \
-            && (cd "$tmp" && grep " ${asset}\$" checksums.txt | sha256sum -c -) \
-            && unzip -o -q "$tmp/$asset" -d "$tmp" && [ -f "$tmp/nuclei" ]; then
+        asset="nuclei_${NUCLEI_VERSION}_linux_${arch}.zip"
+        if installfromnet wget -q -O "$tmp/$asset" "https://github.com/projectdiscovery/nuclei/releases/download/v${NUCLEI_VERSION}/${asset}" \
+            && echo "${sha}  $tmp/$asset" | sha256sum -c - \
+            && unzip -o -q "$tmp/$asset" nuclei -d "$tmp"; then
             install -m 0755 "$tmp/nuclei" /usr/local/bin/nuclei
         else
-            record_build_failure "download" "nuclei" "release download or checksum failed (${tag:-no tag})"
+            record_build_failure "download" "nuclei" "v${NUCLEI_VERSION} download or SHA256 check failed"
         fi
-        rm -rf "$tmp"
+    else
+        go_install_tool "nuclei" "github.com/projectdiscovery/nuclei/v3/cmd/nuclei@v${NUCLEI_VERSION}" "nuclei"
     fi
-    if ! command -v nuclei > /dev/null 2>&1; then
-        go_install_tool "nuclei" "github.com/projectdiscovery/nuclei/v3/cmd/nuclei@latest" "nuclei"
+
+    local templates="$HOME/nuclei-templates" conf="$HOME/.config/nuclei"
+    if installfromnet _nuclei_templates_fetch "$NUCLEI_TEMPLATES_COMMIT" "$tmp/templates"; then
+        rm -rf "$tmp/templates/.git"
+        # Re-run in an existing container: keep the old directory, it may hold the user's files.
+        if [ -e "$templates" ]; then mv "$templates" "${templates}.old-$(date +%Y%m%d%H%M%S)"; fi
+        mv "$tmp/templates" "$templates"
+        mkdir -p "$conf"
+        # Tell nuclei which templates are installed, else it treats them as missing or outdated
+        cat > "$conf/.templates-config.json" << EOF
+{"nuclei-templates-directory":"$templates","nuclei-templates-version":"v${NUCLEI_TEMPLATES_VERSION}"}
+EOF
+        # Default exclusions (DoS, fuzzing, brute force...): `nuclei -ut` normally copies this file
+        cp -f "$templates/.nuclei-ignore" "$conf/.nuclei-ignore" \
+            || record_build_failure "copy" "nuclei-templates" ".nuclei-ignore missing: risky templates not excluded"
+    else
+        record_build_failure "git" "nuclei-templates" "commit ${NUCLEI_TEMPLATES_COMMIT} not fetched"
     fi
-    if command -v nuclei > /dev/null 2>&1; then
-        nuclei -update-templates -silent -duc \
-            || criticalecho-noexit "[!] nuclei templates download failed, run 'nuclei -ut' in the container"
+    # Same as passing -duc on every run: no silent template or engine update check.
+    mkdir -p "$conf"
+    if ! grep -qs '^disable-update-check:' "$conf/config.yaml"; then
+        printf '\ndisable-update-check: true\n' >> "$conf/config.yaml"
     fi
+    rm -rf "$tmp"
     return 0
 }
 
@@ -1538,7 +1572,7 @@ function nginx_http2_poc_soft_install() {
         "ebff45f1b52e70f135fcdb70e3eb334095680fd3" "CVE-2026-123007" || return 0
     cd "$EXPLOITS_DIR/CVE-2026-123007"
     python3 -m venv venv
-    if ! venv/bin/pip install -q -r exploit/requirements.txt; then
+    if ! rfswift_pip venv/bin/python install -q -r exploit/requirements.txt; then
         record_build_failure "pip" "CVE-2026-123007" "exploit requirements install failed"
     fi
     cat > /usr/sbin/nginx-http2-poc << 'EOF'
@@ -1560,7 +1594,7 @@ function nginx2root_soft_install() {
         "332d951069bd37e50b317c5b2c2fca607dd17341" "nginx2root" || return 0
     cd "$EXPLOITS_DIR/nginx2root"
     python3 -m venv venv
-    if ! venv/bin/pip install -q "click>=8.1" "pydantic>=2.0" "rich>=13.0"; then
+    if ! rfswift_pip venv/bin/python install -q "click>=8.1" "pydantic>=2.0" "rich>=13.0"; then
         record_build_failure "pip" "nginx2root" "dependency install failed"
     fi
     cat > /usr/sbin/nginx2root << 'EOF'
@@ -1650,7 +1684,7 @@ function routersploit_soft_install() {
     python3 -m venv venv
     # Python >= 3.13 has no telnetlib; RouterSploit falls back to telnetlib3, which is only in
     # its dev requirements, so add it explicitly. SNMP uses the pysnmp 7 asyncio API.
-    if ! venv/bin/pip install -q -r requirements.txt telnetlib3; then
+    if ! rfswift_pip venv/bin/python install -q -r requirements.txt telnetlib3; then
         record_build_failure "pip" "routersploit" "dependency install failed"
     fi
     cat > /usr/sbin/rsf << 'EOF'

@@ -39,8 +39,10 @@ function osint_go_tools_install() {
     ensure_go
     install_dependencies "git"
     local t
+    # subfinder is pinned (released 2026-10-08): ProjectDiscovery's CI was breached on 2027-01-01,
+    # see nuclei in network_common.sh. Go checks the module against its public checksum database.
     for t in \
-        "github.com/projectdiscovery/subfinder/v2/cmd/subfinder@latest" \
+        "github.com/projectdiscovery/subfinder/v2/cmd/subfinder@v2.17.0" \
         "github.com/tomnomnom/assetfinder@latest" \
         "github.com/tomnomnom/waybackurls@latest" ; do
         # Retried: a module download can fail transiently (proxy.golang.org stream resets)
@@ -67,7 +69,7 @@ function spiderfoot_soft_install() {
         local sftmp
         sftmp=$(mktemp -d)
         if CFLAGS="${CFLAGS:-} -Wno-incompatible-pointer-types -Wno-int-conversion -Wno-implicit-function-declaration" \
-            ./venv/bin/pip install -r requirements-rfswift.txt; then
+            rfswift_pip ./venv/bin/python install -r requirements-rfswift.txt; then
             # Loads every module; data, cache and logs go to a scratch directory, not the image
             SPIDERFOOT_DATA="$sftmp" SPIDERFOOT_CACHE="$sftmp" SPIDERFOOT_LOGS="$sftmp" \
                 ./venv/bin/python sf.py -M > /dev/null 2>&1 \
@@ -96,7 +98,7 @@ function reconng_soft_install() {
         cd recon-ng
         python3 -m venv venv
         CFLAGS="${CFLAGS:-} -Wno-incompatible-pointer-types -Wno-int-conversion -Wno-implicit-function-declaration" \
-            ./venv/bin/pip install -r REQUIREMENTS \
+            rfswift_pip ./venv/bin/python install -r REQUIREMENTS \
             || record_build_failure "pip" "recon-ng" "requirements install failed"
         cat > /usr/local/bin/recon-ng <<EOF
 #!/bin/bash
@@ -118,7 +120,7 @@ function finalrecon_soft_install() {
         cd FinalRecon
         python3 -m venv venv
         CFLAGS="${CFLAGS:-} -Wno-incompatible-pointer-types -Wno-int-conversion -Wno-implicit-function-declaration" \
-            ./venv/bin/pip install -r requirements.txt \
+            rfswift_pip ./venv/bin/python install -r requirements.txt \
             || record_build_failure "pip" "finalrecon" "requirements install failed"
         cat > /usr/local/bin/finalrecon <<EOF
 #!/bin/bash
@@ -167,7 +169,7 @@ function blackbird_soft_install() {
     if [ -d blackbird ]; then
         cd blackbird
         python3 -m venv venv
-        ./venv/bin/pip install -r requirements.txt \
+        rfswift_pip ./venv/bin/python install -r requirements.txt \
             || record_build_failure "pip" "blackbird" "requirements install failed"
         cat > /usr/local/bin/blackbird <<WRAP
 #!/bin/bash

@@ -1312,9 +1312,9 @@ function fissure_soft_install() {
     #    meshtastic is unpinned because upstream's 2.6.4 requires Python < 3.14.
     #    The Dashboard's TSI tab imports pandas, seaborn and yellowbrick on load.
     python3 -m venv --system-site-packages "$FISSURE_VENV"
-    "$FISSURE_VENV/bin/python3" -m pip install --upgrade pip > /dev/null 2>&1 || true
+    rfswift_pip "$FISSURE_VENV/bin/python3" install --upgrade pip > /dev/null 2>&1 || true
     local FISSURE_PIP="PyYAML bitarray crcmod pycryptodome pyzmq psutil pyserial gpsd-py3 geopy sounddevice qasync pydotplus netron ipython scikit-learn opencv-python-headless pyzipper mgrs watchdog aiohttp paho-mqtt msgpack eventlet psycopg2-binary python-dotenv pytak meshtastic pandas seaborn yellowbrick"
-    "$FISSURE_VENV/bin/python3" -m pip install $FISSURE_PIP \
+    rfswift_pip "$FISSURE_VENV/bin/python3" install $FISSURE_PIP \
         || record_build_failure "pip" "FISSURE venv deps" "venv pip install reported errors"
     # TensorFlow is only for the Dashboard's DNN classifier. Its x86_64 CPU build is tensorflow-cpu,
     # the aarch64 one is tensorflow, and neither ships riscv64 or Python 3.14 wheels yet. A missing
@@ -1323,7 +1323,7 @@ function fissure_soft_install() {
     local tf_pkg="tensorflow-cpu" tf_log
     [ "$(uname -m)" = "aarch64" ] && tf_pkg="tensorflow"
     tf_log=$(mktemp)
-    if "$FISSURE_VENV/bin/python3" -m pip install "$tf_pkg" > "$tf_log" 2>&1; then
+    if rfswift_pip "$FISSURE_VENV/bin/python3" install "$tf_pkg" > "$tf_log" 2>&1; then
         goodecho "[+] FISSURE: $tf_pkg installed (DNN classifier)"
     elif grep -q "No matching distribution found" "$tf_log"; then
         colorecho "[!] FISSURE: no $tf_pkg wheel for Python $("$FISSURE_VENV/bin/python3" -c 'import sys; print("%d.%d" % sys.version_info[:2])') on $(uname -m) yet: DNN classifier unavailable"

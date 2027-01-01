@@ -23,6 +23,25 @@ the reason, for example `4.0.0 has no die_4.0.0_Ubuntu_26.04_amd64.deb; built kn
 Read it with `make report IMG=<image>` or in the CI job summary. A fallback is not an error.
 It means upstream changed something and that installer (or its known-good version) needs a look.
 
+**Seven-day wait.** `latest_release_version` only takes a GitHub release once it is at least
+7 days old (`RFSWIFT_MIN_RELEASE_AGE_DAYS` in `scripts/common.sh`, `0` turns it off), because
+hijacked releases are usually caught within days. The age counts from the newest of the
+publication date and the files' upload dates, so replacing a file restarts the wait. Until then,
+or if the date cannot be read, the build uses known-good and records a `fallback` entry. An
+urgent security fix can be taken early by reviewing it and bumping known-good in the script.
+The same wait applies to PyPI and npm packages and their dependencies, through `UV_EXCLUDE_NEWER`,
+`PIP_UPLOADED_PRIOR_TO` and `npm_config_before`, set in `common.sh` for the installers only. Ubuntu's
+pip 25.1 ignores that setting, so installers use a pinned newer pip (`RFSWIFT_PIP_VERSION`): call
+`pip install`, `pip3install`, or `rfswift_pip <venv>/bin/python install ...` for a virtualenv, never
+`<venv>/bin/pip` or `python -m pip`. A package that requires a version younger than the wait fails to
+install and is listed in the build report. Tools installed with `uv tool` keep the wait for later
+`uv tool upgrade` runs.
+
+The wait does not cover Go, Node.js and hostapd (`pick_version` with their own lookup), installers
+that download `releases/latest`, use Go's `@latest` or build a git branch, projects installed from
+their own lock file (`uv sync`, `npm ci`), Rust crates, Ruby gems, or a pip that an upstream
+install script runs itself.
+
 **When the lookup actually runs.** The newest release is fetched when an install layer is
 rebuilt, not when a cached layer is reused:
 
